@@ -600,6 +600,9 @@ func (m *Model) drawAxisAndLabels() {
 	// run on under the following bars while their labels are empty, stopping
 	// a column short of the next label: a caller can label every few bars of
 	// an ordered axis ("0", "", "", "", "20", ...) and keep each label whole.
+	// The last bar's label has no next label to stop at. It runs on to the
+	// edge of the chart only when some label is empty, so a chart whose bars
+	// are all labelled draws as it always has.
 	type start struct {
 		col, bar int
 	}
@@ -612,6 +615,13 @@ func (m *Model) drawAxisAndLabels() {
 			lastIdx = b
 		}
 	}
+	sparse := false
+	for _, s := range starts {
+		if m.data[s.bar].bd.Label == "" {
+			sparse = true
+			break
+		}
+	}
 	for k, s := range starts {
 		l := m.data[s.bar].bd.Label
 		if l == "" {
@@ -622,7 +632,7 @@ func (m *Model) drawAxisAndLabels() {
 			continue
 		}
 		room := m.barWidth
-		if k+1 == len(starts) || m.data[starts[k+1].bar].bd.Label == "" {
+		if (k+1 == len(starts) && sparse) || (k+1 < len(starts) && m.data[starts[k+1].bar].bd.Label == "") {
 			end := m.Canvas.Width()
 			for _, next := range starts[k+1:] {
 				if m.data[next.bar].bd.Label != "" {
