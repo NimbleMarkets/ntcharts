@@ -61,17 +61,25 @@ func TestLabelsCutByWidthNotBytes(t *testing.T) {
 }
 
 func TestHorizontalLabelsCutByWidth(t *testing.T) {
-	// The label column is sized when the orientation is set, so "ab" makes
-	// it two columns wide and the label pushed afterwards has to be cut.
-	// Its first two columns are five bytes; two bytes would be "é" alone.
-	bc := New(20, 4, WithDataSet([]BarData{
-		{Label: "ab", Values: []BarValue{{Value: 1, Style: posStyle}}},
-	}), WithHorizontalBars())
-	bc.Push(BarData{Label: "é–ü", Values: []BarValue{{Value: 1, Style: posStyle}}})
+	// A two-column chart cuts "é–ü" (three columns, seven bytes) to its first
+	// two columns "é–" (five bytes); byte slicing would leave "é" alone.
+	bc := New(2, 4, WithHorizontalBars(), WithDataSet([]BarData{
+		{Label: "é–ü", Values: []BarValue{{Value: 1, Style: posStyle}}},
+	}))
 	bc.Draw()
 	view := ansi.Strip(bc.View())
-	if !strings.Contains(view, "\né–│") {
+	if !strings.HasPrefix(view, "é–\n") {
 		t.Fatalf("horizontal multibyte label not cut to é–: %q", view)
+	}
+}
+
+func TestHorizontalPushGrowsLabelColumn(t *testing.T) {
+	bc := New(20, 4, WithHorizontalBars())
+	bc.Push(BarData{Label: "shown", Values: []BarValue{{Value: 1, Style: posStyle}}})
+	bc.Draw()
+	view := ansi.Strip(bc.View())
+	if !strings.HasPrefix(view, "shown│") {
+		t.Fatalf("horizontal label missing after Push: %q", view)
 	}
 }
 
@@ -86,6 +94,8 @@ func TestLabelsKeepLaterLabelsInTheirColumns(t *testing.T) {
 		{"double-width in the second column", "a界", "a  B "},
 		{"combining mark", "e\u0301x", "ex B "},
 		{"zero-width joiner", "a\u200db", "ab B "},
+		{"emoji sequence left blank", "\u2764\ufe0f", "   B "},
+		{"keycap sequence left blank", "1\ufe0f\u20e3", "   B "},
 	} {
 		row := labelRow(5, tc.first, "B")
 		if w := ansi.StringWidth(row); w != 5 {

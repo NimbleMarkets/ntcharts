@@ -257,6 +257,9 @@ func (m *Model) Resize(w, h int) {
 				}
 				newLines[i][j] = r
 			}
+			if w > 0 && w < len(m.content[i]) && m.content[i][w].Rune == Continuation && isWide(newLines[i][w-1].Rune) {
+				newLines[i][w-1].Rune = ' '
+			}
 		}
 	}
 	m.area = image.Rect(0, 0, w, h)
@@ -325,11 +328,24 @@ func (m *Model) SetRunesWithStyle(p Point, l []rune, s lipgloss.Style) bool {
 	xIdx := p.X
 	for _, r := range l {
 		if m.insideXBounds(xIdx) {
-			m.content[p.Y][xIdx] = NewCellWithStyle(r, s)
+			m.setCell(xIdx, p.Y, NewCellWithStyle(r, s))
 		}
 		xIdx += 1
 	}
 	return true
+}
+
+// setCell writes c at (x, y), clearing the other half of any double-width
+// rune split by the write so the row keeps one column per Cell.
+func (m *Model) setCell(x, y int, c Cell) {
+	prev := m.content[y][x]
+	if prev.Rune == Continuation && c.Rune != Continuation && x > 0 && isWide(m.content[y][x-1].Rune) {
+		m.content[y][x-1].Rune = ' '
+	}
+	if isWide(prev.Rune) && !isWide(c.Rune) && x+1 < m.area.Dx() && m.content[y][x+1].Rune == Continuation {
+		m.content[y][x+1].Rune = ' '
+	}
+	m.content[y][x] = c
 }
 
 // SetCell sets a Cell using (X,Y) coordinates of canvas.
@@ -337,7 +353,7 @@ func (m *Model) SetCell(p Point, c Cell) bool {
 	if !p.In(m.area) {
 		return false
 	}
-	m.content[p.Y][p.X] = c
+	m.setCell(p.X, p.Y, c)
 	return true
 }
 
@@ -365,7 +381,7 @@ func (m *Model) SetRune(p Point, r rune) bool {
 	if !p.In(m.area) {
 		return false
 	}
-	m.content[p.Y][p.X] = NewCellWithStyle(r, m.Style)
+	m.setCell(p.X, p.Y, NewCellWithStyle(r, m.Style))
 	return true
 }
 
@@ -374,7 +390,7 @@ func (m *Model) SetRuneWithStyle(p Point, r rune, style lipgloss.Style) bool {
 	if !p.In(m.area) {
 		return false
 	}
-	m.content[p.Y][p.X] = NewCellWithStyle(r, style)
+	m.setCell(p.X, p.Y, NewCellWithStyle(r, style))
 	return true
 }
 
@@ -485,8 +501,12 @@ func (m *Model) ShiftRight() {
 		if len(cl) == 0 {
 			continue
 		}
+		wasCont := cl[len(cl)-1].Rune == Continuation
 		copy(cl[1:], cl)
 		cl[0] = Cell{}
+		if wasCont && isWide(cl[len(cl)-1].Rune) {
+			cl[len(cl)-1].Rune = ' '
+		}
 	}
 }
 

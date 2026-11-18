@@ -190,7 +190,7 @@ func (m *Model) resetOrigin() {
 	m.labelWidth = 0
 	if m.showAxis && m.horizontal {
 		for _, ds := range m.data {
-			if lw := len(ds.bd.Label); lw > m.labelWidth {
+			if lw := ansi.StringWidth(ds.bd.Label); lw > m.labelWidth {
 				m.labelWidth = lw
 			}
 		}
@@ -274,11 +274,12 @@ func (m *Model) Resize(w, h int) {
 func (m *Model) Clear() {
 	m.Canvas.Clear()
 	m.data = []*dataSet{}
+	m.resetOrigin()
 	if m.AutoMaxValue {
 		m.max = 1
 		m.min = 0
-		m.resetScale()
 	}
+	m.resetScale()
 }
 
 // SetZoneManager enables mouse functionality
@@ -487,8 +488,8 @@ func (m *Model) Push(lv BarData) {
 			posSum += v.Value
 		}
 	}
+	rescale := false
 	if m.AutoMaxValue {
-		rescale := false
 		if posSum > m.max {
 			m.max = posSum
 			rescale = true
@@ -497,11 +498,17 @@ func (m *Model) Push(lv BarData) {
 			m.min = negSum
 			rescale = true
 		}
-		if rescale {
-			m.resetScale()
-		}
 	}
 	m.data = append(m.data, m.newDataSet(lv))
+	if m.showAxis && m.horizontal {
+		if lw := ansi.StringWidth(lv.Label); lw > m.labelWidth {
+			m.labelWidth = lw
+			rescale = true
+		}
+	}
+	if rescale {
+		m.resetScale()
+	}
 	m.resetBarIndices()
 }
 
@@ -671,10 +678,14 @@ func (m *Model) setLabel(p canvas.Point, text string, room int) {
 			break
 		}
 		r, _ := utf8.DecodeRuneInString(cluster)
-		if rw := ansi.StringWidth(string(r)); r != utf8.RuneError && rw >= 1 && rw <= w {
+		if rw := ansi.StringWidth(string(r)); x >= 0 && r != utf8.RuneError && rw == w {
 			m.Canvas.SetCell(canvas.Point{X: x, Y: p.Y}, canvas.NewCellWithStyle(r, m.LabelStyle))
-			if rw == 2 {
+			if w == 2 {
 				m.Canvas.SetCell(canvas.Point{X: x + 1, Y: p.Y}, canvas.NewCellWithStyle(canvas.Continuation, m.LabelStyle))
+			}
+		} else {
+			for k := range w {
+				m.Canvas.SetCell(canvas.Point{X: x + k, Y: p.Y}, canvas.NewCellWithStyle(' ', m.LabelStyle))
 			}
 		}
 		x += w

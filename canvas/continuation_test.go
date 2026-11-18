@@ -38,4 +38,27 @@ func TestContinuationKeepsOneColumnPerCell(t *testing.T) {
 	if got := view(c); got != " a " {
 		t.Errorf("view cutting two double-width runes: %q", got)
 	}
+
+	// Overwriting the continuation cell clears the wide rune that owned it.
+	c = New(4, 1)
+	set(&c, '界', Continuation, 0, 0)
+	c.SetCell(Point{X: 1, Y: 0}, NewCell('X'))
+	if got := view(c); got != " X  " || ansi.StringWidth(got) != 4 {
+		t.Errorf("overwrite continuation cell: %q (width %d)", got, ansi.StringWidth(got))
+	}
+
+	// Shrinking or shifting a wide rune across the right edge clears it.
+	c = New(4, 1)
+	set(&c, 0, 0, '界', Continuation)
+	c.Resize(3, 1)
+	c.ViewWidth = 3
+	if got := view(c); got != "   " || ansi.StringWidth(got) != 3 {
+		t.Errorf("resize cutting wide rune: %q", got)
+	}
+	c = New(3, 1)
+	set(&c, 0, '界', Continuation)
+	c.ShiftRight()
+	if got := view(c); got != "   " || ansi.StringWidth(got) != 3 {
+		t.Errorf("ShiftRight cutting wide rune: %q", got)
+	}
 }
