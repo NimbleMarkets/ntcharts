@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/NimbleMarkets/ntcharts/v2/barchart"
+	"github.com/NimbleMarkets/ntcharts/v2/canvas"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -255,6 +257,25 @@ func TestNiceTicksBuildOnExtremeRanges(t *testing.T) {
 			case <-time.After(2 * time.Second):
 				t.Fatalf("%s %v..%v: Build did not return", typ, r[0], r[1])
 			}
+		}
+	}
+}
+
+func TestBarTickLabelsKeepTheCategoryForHitTesting(t *testing.T) {
+	s := Spec{Type: ChartTypeBar, Width: 12, Height: 6,
+		XAxis: XAxis{Labels: []string{"A", "B", "C"}, TickLabels: []string{"a", "b", ""}},
+		Data:  Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: 1}, {Y: 1}, {Y: 1}}}}}}
+	built, err := Build(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := built.(*barchart.Model)
+	if row := lastLine(ansi.Strip(m.View())); !strings.Contains(row, "a") || !strings.Contains(row, "b") || strings.ContainsAny(row, "ABC") {
+		t.Fatalf("axis row %q, want the tick labels a and b", row)
+	}
+	for i, want := range []string{"A", "B", "C"} {
+		if got := m.BarDataFromPoint(canvas.Point{X: i * 4, Y: 0}).Label; got != want {
+			t.Errorf("bar %d: category %q, want %q", i, got, want)
 		}
 	}
 }

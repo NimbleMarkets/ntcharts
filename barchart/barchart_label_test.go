@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/NimbleMarkets/ntcharts/v2/canvas"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -182,5 +183,29 @@ func TestValueLabelsOnDifferentRowsDoNotHideEachOther(t *testing.T) {
 	// On one row they still must not touch.
 	if v := valueChart(5, 123, 123); strings.Contains(v, "123123") {
 		t.Fatalf("values on one row ran together:\n%s", v)
+	}
+}
+
+func TestAxisLabelsReplaceTheDrawnTextOnly(t *testing.T) {
+	m := New(12, 6, WithDataSet([]BarData{
+		{Label: "A", Values: []BarValue{{Value: 1, Style: posStyle}}},
+		{Label: "B", Values: []BarValue{{Value: 1, Style: posStyle}}},
+		{Label: "C", Values: []BarValue{{Value: 1, Style: posStyle}}},
+	}), WithAxisLabels([]string{"x", ""}))
+	m.Draw()
+	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	if row := strings.TrimSpace(lines[len(lines)-1]); row != "x" {
+		t.Fatalf("axis row %q, want only x", row)
+	}
+	for i, want := range []string{"A", "B", "C"} {
+		if got := m.BarDataFromPoint(canvas.Point{X: i * 4, Y: 0}).Label; got != want {
+			t.Errorf("bar %d: BarDataFromPoint label %q, want %q", i, got, want)
+		}
+	}
+	m.SetAxisLabels(nil)
+	m.Draw()
+	lines = strings.Split(ansi.Strip(m.View()), "\n")
+	if row := lines[len(lines)-1]; !strings.Contains(row, "A") || !strings.Contains(row, "C") {
+		t.Fatalf("axis row %q, want the bars' own labels back", row)
 	}
 }

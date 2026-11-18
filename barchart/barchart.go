@@ -69,6 +69,7 @@ type Model struct {
 	zoneManager *zone.Manager // provides mouse functionality
 
 	valueLabel func(float64) string // when set, each bar's value is printed at its end
+	axisLabels []string             // when not nil, drawn on the axis in place of the bars' Labels
 	zoneID     string
 }
 
@@ -190,12 +191,34 @@ func (m *Model) resetScale() {
 func (m *Model) resetOrigin() {
 	m.labelWidth = 0
 	if m.showAxis && m.horizontal {
-		for _, ds := range m.data {
-			if lw := ansi.StringWidth(ds.bd.Label); lw > m.labelWidth {
+		for b := range m.data {
+			if lw := ansi.StringWidth(m.axisLabel(b)); lw > m.labelWidth {
 				m.labelWidth = lw
 			}
 		}
 	}
+}
+
+// axisLabel returns the text drawn on the axis for bar b: its Label, or its
+// entry in the labels of WithAxisLabels when those are set.
+func (m *Model) axisLabel(b int) string {
+	if m.axisLabels == nil {
+		return m.data[b].bd.Label
+	}
+	if b < len(m.axisLabels) {
+		return m.axisLabels[b]
+	}
+	return ""
+}
+
+// SetAxisLabels sets the text drawn on the axis for each bar, in place of
+// its Label: labels[i] for the i-th bar, and nothing for a bar past the end
+// of labels. The bars keep their Labels, which BarDataFromPoint still
+// returns. Nil labels draw each bar's own Label again.
+func (m *Model) SetAxisLabels(labels []string) {
+	m.axisLabels = labels
+	m.resetOrigin()
+	m.resetScale()
 }
 
 // resetBarWidth will recalculate the width of each bar such that
@@ -717,13 +740,13 @@ func (m *Model) drawAxisAndLabels() {
 	}
 	sparse := false
 	for _, s := range starts {
-		if m.data[s.bar].bd.Label == "" {
+		if m.axisLabel(s.bar) == "" {
 			sparse = true
 			break
 		}
 	}
 	for k, s := range starts {
-		l := m.data[s.bar].bd.Label
+		l := m.axisLabel(s.bar)
 		if l == "" {
 			continue
 		}
@@ -732,10 +755,10 @@ func (m *Model) drawAxisAndLabels() {
 			continue
 		}
 		room := m.barWidth
-		if (k+1 == len(starts) && sparse) || (k+1 < len(starts) && m.data[starts[k+1].bar].bd.Label == "") {
+		if (k+1 == len(starts) && sparse) || (k+1 < len(starts) && m.axisLabel(starts[k+1].bar) == "") {
 			end := m.Canvas.Width()
 			for _, next := range starts[k+1:] {
-				if m.data[next.bar].bd.Label != "" {
+				if m.axisLabel(next.bar) != "" {
 					end = next.col - 1
 					break
 				}

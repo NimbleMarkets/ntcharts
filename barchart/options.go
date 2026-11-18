@@ -39,6 +39,14 @@ func WithValueLabels(f func(float64) string) Option {
 	}
 }
 
+// WithAxisLabels sets the text drawn on the axis for each bar, in place of
+// its Label. See SetAxisLabels.
+func WithAxisLabels(labels []string) Option {
+	return func(m *Model) {
+		m.SetAxisLabels(labels)
+	}
+}
+
 // WithNoAxis disables drawing axis and labels on to the barchart.
 func WithNoAxis() Option {
 	return func(m *Model) {

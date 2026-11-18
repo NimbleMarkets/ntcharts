@@ -144,14 +144,15 @@ func buildBar(s Spec) (*barchart.Model, error) {
 		if label == "" && allZero(values) {
 			values = nil
 		}
-		display := label
-		if len(s.XAxis.TickLabels) > 0 {
-			display = ""
-			if i < len(s.XAxis.TickLabels) {
-				display = s.XAxis.TickLabels[i]
-			}
-		}
-		data[i] = barchart.BarData{Label: display, Values: values}
+		data[i] = barchart.BarData{Label: label, Values: values}
+	}
+	// Tick labels replace only what is drawn on the axis. Each bar keeps
+	// its category as its Label, which hit-testing (BarDataFromPoint)
+	// returns.
+	display := labels
+	if len(s.XAxis.TickLabels) > 0 {
+		display = make([]string, len(labels))
+		copy(display, s.XAxis.TickLabels)
 	}
 
 	if s.YAxis.Min != nil && s.YAxis.Max != nil && *s.YAxis.Min > *s.YAxis.Max {
@@ -166,6 +167,9 @@ func buildBar(s Spec) (*barchart.Model, error) {
 	if s.YAxis.Max != nil {
 		opts = append(opts, barchart.WithMaxValue(*s.YAxis.Max))
 	}
+	if len(s.XAxis.TickLabels) > 0 {
+		opts = append(opts, barchart.WithAxisLabels(display))
+	}
 	horizontal := s.Options.Orientation == OrientationHorizontal
 	if horizontal {
 		opts = append(opts, barchart.WithHorizontalBars())
@@ -176,7 +180,7 @@ func buildBar(s Spec) (*barchart.Model, error) {
 			format = compactValue
 		}
 		opts = append(opts, barchart.WithValueLabels(format))
-		opts = append(opts, valueRoom(s, data, horizontal, format)...)
+		opts = append(opts, valueRoom(s, data, display, horizontal, format)...)
 	}
 
 	m := barchart.New(s.Width, s.Height, opts...)
@@ -207,10 +211,10 @@ func compactValue(v float64) string {
 // valueRoom widens the value range beyond the longest bars, when it is not
 // pinned, so their value labels have a cell to print in: one row above (or
 // below) a vertical bar, the label's width beside a horizontal one.
-func valueRoom(s Spec, data []barchart.BarData, horizontal bool, format func(float64) string) []barchart.Option {
+func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal bool, format func(float64) string) []barchart.Option {
 	var hi, lo float64
 	textW, labelW := 0, 0
-	for _, d := range data {
+	for i, d := range data {
 		var pos, neg, total float64
 		for _, v := range d.Values {
 			total += v.Value
@@ -222,7 +226,7 @@ func valueRoom(s Spec, data []barchart.BarData, horizontal bool, format func(flo
 		}
 		hi, lo = math.Max(hi, pos), math.Min(lo, neg)
 		textW = max(textW, ansi.StringWidth(format(total)))
-		labelW = max(labelW, ansi.StringWidth(d.Label))
+		labelW = max(labelW, ansi.StringWidth(display[i]))
 	}
 	// Cells along the value direction, and the cells a label needs past a
 	// bar end: a row, or the label's width and a gap.
