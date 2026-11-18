@@ -242,3 +242,19 @@ func TestZeroBarsKeepTheirValueUnderEmptyTickLabels(t *testing.T) {
 		t.Fatalf("%d zero bars labelled, want 2 and an unlabelled spacer:\n%s", got, view(t, s))
 	}
 }
+
+func TestNiceTicksBuildOnExtremeRanges(t *testing.T) {
+	for _, typ := range []ChartType{ChartTypeLine, ChartTypeScatter} {
+		for _, r := range [][2]float64{{-1e308, 1e308}, {0, math.MaxFloat64}, {1e16, 1e16 + 2}, {0, 5e-324}} {
+			s := Spec{Type: typ, Width: 60, Height: 12, Options: Options{NiceTicks: true},
+				Data: Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: r[0], Y: r[0]}, {X: r[1], Y: r[1]}}}}}}
+			done := make(chan error, 1)
+			go func() { _, err := Build(s); done <- err }()
+			select {
+			case <-done: // an error is fine; not returning is not
+			case <-time.After(2 * time.Second):
+				t.Fatalf("%s %v..%v: Build did not return", typ, r[0], r[1])
+			}
+		}
+	}
+}

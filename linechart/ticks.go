@@ -233,20 +233,26 @@ type niceAxis struct {
 
 // niceStrides returns the candidate strides for a span, smallest first:
 // 1, 2 and 5 times a power of ten, and 25 times one (never 2.5, whose
-// labels a whole-number format would round).
+// labels a whole-number format would round). It returns none for a span
+// that is not a positive finite number, or one so small or so large that
+// its strides are not: such an axis is labelled at its ends.
 func niceStrides(span float64, cells int) []float64 {
-	if !(span > 0) || cells <= 0 {
+	per := span / float64(cells)
+	if !(span > 0) || cells <= 0 || math.IsInf(span, 0) || !(per > 0) {
 		return nil
 	}
 	var out []float64
-	for k := int(math.Floor(math.Log10(span/float64(cells)))) - 1; ; k++ {
+	for k := int(math.Floor(math.Log10(per))) - 1; ; k++ {
+		decade := math.Pow(10, float64(k))
 		for _, m := range []float64{1, 2, 2.5, 5} {
 			if m == 2.5 && k < 1 {
 				continue
 			}
-			out = append(out, m*math.Pow(10, float64(k)))
+			if s := m * decade; s > 0 && !math.IsInf(s, 0) {
+				out = append(out, s)
+			}
 		}
-		if math.Pow(10, float64(k)) > span {
+		if decade > span {
 			return out
 		}
 	}
@@ -283,8 +289,16 @@ func (a niceAxis) ticks() []tick {
 	for _, stride := range niceStrides(a.max-a.min, a.size) {
 		var ticks []tick
 		ok := true
-		for k := math.Ceil(a.min/stride - 1e-9); k*stride <= a.max+stride*1e-9; k++ {
-			v := k * stride
+		// Count the multiples instead of stepping k itself: far from zero
+		// k+1 == k, and a loop on k would never end. Such multiples are
+		// not distinct values, so their labels repeat and the stride is
+		// passed over.
+		first := math.Ceil(a.min/stride - 1e-9)
+		for i := 0; i <= a.size*100+1; i++ {
+			v := (first + float64(i)) * stride
+			if !(v <= a.max+stride*1e-9) {
+				break
+			}
 			if math.Abs(v) < stride*1e-9 {
 				v = 0
 			}
@@ -312,7 +326,8 @@ func (a niceAxis) ticks() []tick {
 // NiceRange returns min and max widened to whole multiples of the stride
 // that nice ticks (see WithNiceTicks) over size rows at least step rows
 // apart would use, so the axis starts and ends on a label. A bound already
-// on a multiple stays.
+// on a multiple stays. A range too large to widen, or with no usable
+// stride, is returned as it is.
 func NiceRange(min, max float64, size, step int) (float64, float64) {
 	if !(max > min) || size <= 0 || step <= 0 {
 		return min, max
@@ -330,6 +345,9 @@ func NiceRange(min, max float64, size, step int) (float64, float64) {
 		}
 		lo := math.Floor(min/stride+1e-9) * stride
 		hi := math.Ceil(max/stride-1e-9) * stride
+		if math.IsInf(lo, 0) || math.IsInf(hi, 0) || math.IsInf(hi-lo, 0) {
+			break
+		}
 		if lo == min && hi == max {
 			break
 		}
