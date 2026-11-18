@@ -349,12 +349,13 @@ spec/
 - **`XAxis.TickLabels`** replaces the text drawn under each category of a
   bar chart or a categorical line/scatter chart without changing the
   categories: `TickLabels[i]` is drawn for `Labels[i]`, and missing or empty
-  entries draw nothing. A label may run on across the empty slots after it,
+  entries draw nothing. A bar keeps its category for hit-testing. A label may run on across the empty slots after it,
   so an ordered axis can be labelled every few categories
   (`"0"`, `""`, `""`, `"20"`, …) with each label whole.
 - **`Options.ShowValues`** prints each bar's value at its end. A value with
   no room is left out: above a vertical bar that means one wider than the
-  bar and its gap, or one that would touch the value before it, so on a
+  bar and its gap, or one that would touch the value before it on the same
+  row, so on a
   chart of many narrow bars the longest numbers can be the ones missing. A
   category with no name whose values are all zero is a spacer between
   groups and prints nothing; any other zero bar prints `0`.
