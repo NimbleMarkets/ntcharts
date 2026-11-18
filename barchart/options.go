@@ -28,7 +28,6 @@ func WithStyles(as lipgloss.Style, ls lipgloss.Style) Option {
 	}
 }
 
-// WithNoAxis disables drawing axis and labels on to the barchart.
 // WithValueLabels prints each bar's value, formatted by f, just past the end
 // of the bar. A value that does not fit there is left out: above a vertical
 // bar, one wider than the bar and its gap, or one that would run into the
@@ -39,6 +38,7 @@ func WithValueLabels(f func(float64) string) Option {
 	}
 }
 
+// WithNoAxis disables drawing axis and labels on to the barchart.
 func WithNoAxis() Option {
 	return func(m *Model) {
 		m.SetShowAxis(false)

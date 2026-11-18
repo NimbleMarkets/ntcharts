@@ -146,6 +146,12 @@ both:
 | `Y2Axis` / `Series.YAxis = "right"` (line, scatter, timeseries) | honoured — a right-hand Y axis with the same pin, log and format rules as `YAxis`; its labels take the first right-hand series' colour; a `Build` error on bar, ohlc, heatmap, sparkline — see "Dual Y axes" below | honoured for timeseries — an extended ECharts axis (position right) with `Min`/`Max`/`Title`; `Format`/`Scale` ignored like the left axis's; line/scatter are scaffold-only; on bar charts `y2_axis` and `y_axis: "right"` are **ignored** (a single left axis) |
 | `Series.Type = "bar"` in a timeseries | drawn as a braille line like any series, on the axis its `y_axis` names | overlaid as real bars on the axis its `y_axis` names — **no longer given its own axis implicitly** (v2.8.0); set `y_axis: "right"` and a `y2_axis` for the old look |
 | `Theme.Palette[0]` / `[1]` (ohlc) | honoured — slot 0 = up candles, slot 1 = down candles; defaults `#26a69a` / `#ef5350` when unset | honoured — the same up/down slots colour candles and volume bars |
+| `XAxis.TickLabels` (bar, categorical line/scatter) | honoured — `TickLabels[i]` is drawn under category `i` in place of `Labels[i]`; an empty entry draws nothing and the label before it may run on across it | **ignored** — the category names are drawn |
+| `Options.ShowValues` (bar) | honoured — each bar's total is printed past its end, formatted by `YAxis.Format` (or compactly, e.g. `1.8k`, when that is unset); an unpinned range is widened to make room; a value that does not fit is left out | **ignored** |
+| `Series.Symbol` (scatter, categorical scatter) | honoured — one single-width rune, default `•`; anything else fails `Validate` | **ignored** |
+| `Options.ZeroLine` (line, scatter, categorical line/scatter) | honoured — a dashed line at Y = 0 when the linear Y range crosses zero | **ignored** |
+| `Options.NiceTicks` (line, scatter, timeseries, ohlc, combo, categorical line/scatter) | honoured — linear value axes are labelled at round values and the Y range is widened to whole ticks, pinned bounds included (categorical line/scatter charts get the labels without the widening); log, time and category axes keep their own labels | **ignored** — ECharts picks its own round ticks |
+| `Options.LegendPosition` | validated only (`top`, `bottom`, `none`) — `Build` draws no legend; the value is for a host that frames the chart | **ignored** |
 | `Options.CandleStyle` (ohlc) | honoured — `""` or `CandleStyleLine` renders box-drawing line runes, `CandleStyleBlock` renders solid block bodies; unknown values error | **ignored** — terminal-only; ECharts renders native candlesticks |
 | `Series.OHLC` count vs. chart width (ohlc) | candles render at time-scaled X positions across the full graph width with an automatically chosen, density-based body width (odd, capped at 7); dense series overdraw rather than dropping points | ordered category slots; ECharts chooses candle widths |
 | `YAxis.Min` / `YAxis.Max` (bar) | forwarded to `barchart.WithMinValue()` / `WithMaxValue()`; positive minima clamp to zero; a lone pin leaves the other bound auto-scaled by the model; explicit `Min > Max` is a `Build` error | honoured (set directly on the ECharts Y axis) |
@@ -340,6 +346,28 @@ spec/
   - `line` and `scatter` charts with a `Kind: "time"` X-axis `Format` expect
     `DataPoint.X` (or the resolved numeric X) to be **milliseconds since the
     Unix epoch** — the same convention `FormatValue` uses for `"time"`.
+- **`XAxis.TickLabels`** replaces the text drawn under each category of a
+  bar chart or a categorical line/scatter chart without changing the
+  categories: `TickLabels[i]` is drawn for `Labels[i]`, and missing or empty
+  entries draw nothing. A label may run on across the empty slots after it,
+  so an ordered axis can be labelled every few categories
+  (`"0"`, `""`, `""`, `"20"`, …) with each label whole.
+- **`Options.ShowValues`** prints each bar's value at its end. A value with
+  no room is left out: above a vertical bar that means one wider than the
+  bar and its gap, or one that would touch the value before it, so on a
+  chart of many narrow bars the longest numbers can be the ones missing. A
+  category with no name whose values are all zero is a spacer between
+  groups and prints nothing; any other zero bar prints `0`.
+- **`Options.ZeroLine`** draws a dashed line at Y = 0 when the Y range
+  crosses zero. **`Options.NiceTicks`** labels linear value axes at round
+  values (1, 2 or 5 times a power of ten, or 25 times one) and widens the Y
+  range to start and end on one. A range with no usable round stride, such
+  as one that overflows `float64`, is labelled at its ends and left as it is.
+- **`Series.Symbol`** is the single-width rune a scatter series draws its
+  points with (default `•`), so series can be told apart without colour.
+- **`Options.LegendPosition`** (`"top"`, `"bottom"`, `"none"`) is a hint for
+  a host that draws a legend around the chart. `Build` validates it and
+  draws nothing for it.
 - **`Data.Series`** is the ordered list of named series; `Data.XAxisData` is
   an optional shared X value list so per-point `DataPoint.X` can be omitted.
 - **`DataPoint.Size`** is accepted in the schema (a scatter point weight) but

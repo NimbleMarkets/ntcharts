@@ -1189,8 +1189,6 @@ func candleStyle(t Theme, slot int, fallback string) lipgloss.Style {
 	return lipgloss.NewStyle().Foreground(lipgloss.Color(color))
 }
 
-// seriesStyle returns the lipgloss.Style for a Series, preferring the
-// series' own Color, then the Theme palette (by index), then the default.
 // seriesSymbol is the rune a scatter series draws its points with.
 func seriesSymbol(ser Series) rune {
 	if r, _ := utf8.DecodeRuneInString(ser.Symbol); ser.Symbol != "" && r != utf8.RuneError {
@@ -1208,6 +1206,8 @@ func drawZeroLine(m *linechart.Model, minX, maxX float64) {
 	}
 }
 
+// seriesStyle returns the lipgloss.Style for a Series, preferring the
+// series' own Color, then the Theme palette (by index), then the default.
 func seriesStyle(ser Series, index int, theme Theme) lipgloss.Style {
 	colour := ser.Color
 	if colour == "" && index < len(theme.Palette) {
