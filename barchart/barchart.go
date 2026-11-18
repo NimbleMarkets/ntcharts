@@ -538,7 +538,7 @@ func (m *Model) Draw() {
 // drawValues prints each bar's value just past the end of the bar: above a
 // vertical bar (below, for one that only goes negative), right of a
 // horizontal bar (left, for a negative one). A value that does not fit there
-// is left out.
+// is left out, and so is that of a bar with no values.
 func (m *Model) drawValues() {
 	dLen := len(m.data)
 	lastIdx := -1
@@ -560,8 +560,10 @@ func (m *Model) drawValues() {
 				}
 			}
 		}
-		// A bar with no value and no name is a spacer (between groups).
-		if total == 0 && m.data[b].bd.Label == "" {
+		// A bar with no values has nothing to print: a caller leaves a gap
+		// between groups of bars with one. A bar whose values come to zero
+		// is labelled like any other, whether or not it has a name.
+		if len(m.data[b].bd.Values) == 0 {
 			continue
 		}
 		text := m.valueLabel(total)

@@ -355,7 +355,9 @@ type Options struct {
 	// CandleStyleLine for box-drawing line runes, CandleStyleBlock for
 	// solid block bodies. Unknown values are a Build error.
 	CandleStyle string `json:"candle_style,omitempty"`
-	// ShowValues prints each bar's value at its end (bar charts).
+	// ShowValues prints each bar's value at its end (bar charts). A value
+	// with no room there is left out. A category with no name whose values
+	// are all zero is a spacer between groups and prints nothing.
 	ShowValues bool `json:"show_values,omitempty"`
 	// ZeroLine draws a dashed reference line at Y = 0 when the Y range
 	// crosses zero (line, scatter and categorical line/scatter charts).

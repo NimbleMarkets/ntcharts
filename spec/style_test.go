@@ -226,3 +226,19 @@ func TestHorizontalValuesFitBesideWideRuneNames(t *testing.T) {
 		t.Fatalf("the longest bar lost its value:\n%s", v)
 	}
 }
+
+// A zero bar under an empty tick label is still a bar: only a category with
+// no name and no value is a spacer.
+func TestZeroBarsKeepTheirValueUnderEmptyTickLabels(t *testing.T) {
+	s := Spec{Type: ChartTypeBar, Width: 36, Height: 8,
+		XAxis:   XAxis{Labels: []string{"a", "b", "c", "d", "e", "f"}, TickLabels: []string{"a", "", "", "d", "", ""}},
+		Options: Options{ShowValues: true},
+		Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: 5}, {Y: 0}, {Y: 7}, {Y: 0}, {Y: 0}, {Y: 9}}}}}}
+	if got := strings.Count(view(t, s), "0"); got != 3 {
+		t.Fatalf("%d zero bars labelled, want 3:\n%s", got, view(t, s))
+	}
+	s.XAxis.Labels[1] = "" // an unnamed zero category is a spacer
+	if got := strings.Count(view(t, s), "0"); got != 2 {
+		t.Fatalf("%d zero bars labelled, want 2 and an unlabelled spacer:\n%s", got, view(t, s))
+	}
+}

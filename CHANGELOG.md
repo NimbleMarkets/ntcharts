@@ -4,7 +4,7 @@
 
  * feat(spec): Styling a host can ask for, all opt-in and off by default:
    * `x_axis.tick_labels` replaces the text drawn under each category of a bar chart or categorical line/scatter chart, without changing the categories; empty entries draw nothing, and a label may use the empty slots beside it.
-   * `options.show_values` prints each bar's value at its end (`barchart.WithValueLabels`), widening an unpinned range so the labels fit.
+   * `options.show_values` prints each bar's value at its end (`barchart.WithValueLabels`), widening an unpinned range so the labels fit. A value that does not fit is left out. A category with no name and no value is a spacer and prints nothing; a zero bar prints `0`, also under an empty tick label.
    * `series[].symbol` sets the rune a scatter series draws with (default `•`).
    * `options.zero_line` draws a dashed line at Y = 0 when the range crosses zero, on line, scatter and categorical charts.
    * `options.nice_ticks` labels linear value axes with round values (1, 2 or 5 × 10^k, or 25 × 10^k) where they fall, and widens the Y range to whole ticks, as Vega-Lite's nice scales do, on line, scatter, timeseries, OHLC and combo charts and their right Y axis (`linechart.WithNiceTicks`, `linechart.NiceRange`). The labels are never crowded or repeated.

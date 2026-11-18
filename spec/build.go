@@ -137,6 +137,13 @@ func buildBar(s Spec) (*barchart.Model, error) {
 				Style: seriesStyle(ser, j, s.Theme),
 			})
 		}
+		// A category with no name and no value is a spacer between groups
+		// of bars. It is given no values, so it prints no value label
+		// (Options.ShowValues). The category's own name decides this, not
+		// its tick label: a zero bar under an empty tick label is a bar.
+		if label == "" && allZero(values) {
+			values = nil
+		}
 		display := label
 		if len(s.XAxis.TickLabels) > 0 {
 			display = ""
@@ -175,6 +182,16 @@ func buildBar(s Spec) (*barchart.Model, error) {
 	m := barchart.New(s.Width, s.Height, opts...)
 	m.Draw()
 	return &m, nil
+}
+
+// allZero reports whether every value of a bar is zero.
+func allZero(values []barchart.BarValue) bool {
+	for _, v := range values {
+		if v.Value != 0 {
+			return false
+		}
+	}
+	return true
 }
 
 // compactValue prints a value in at most about four characters: three

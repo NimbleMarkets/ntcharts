@@ -3,6 +3,7 @@
 package barchart
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 
@@ -120,5 +121,26 @@ func TestHorizontalLabelsKeepTheAxisInItsColumn(t *testing.T) {
 		if w := ansi.StringWidth(line); w != 20 {
 			t.Errorf("line %q is %d columns wide, want 20", line, w)
 		}
+	}
+}
+
+func TestValueLabelsPrintZeroBarsButNotEmptyOnes(t *testing.T) {
+	st := posStyle
+	bar := func(label string, vals ...float64) BarData {
+		d := BarData{Label: label}
+		for _, v := range vals {
+			d.Values = append(d.Values, BarValue{Name: "v", Value: v, Style: st})
+		}
+		return d
+	}
+	m := New(24, 8, WithDataSet([]BarData{bar("a", 5), bar("", 0), bar(""), bar("d", 7)}), WithMaxValue(10),
+		WithValueLabels(func(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }))
+	m.Draw()
+	v := ansi.Strip(m.View())
+	if !strings.Contains(v, "5") || !strings.Contains(v, "7") {
+		t.Fatalf("values missing:\n%s", v)
+	}
+	if got := strings.Count(v, "0"); got != 1 {
+		t.Fatalf("%d zeros printed, want one: for the unnamed zero bar, not the bar with no values:\n%s", got, v)
 	}
 }
