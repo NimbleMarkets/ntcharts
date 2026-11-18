@@ -144,3 +144,43 @@ func TestValueLabelsPrintZeroBarsButNotEmptyOnes(t *testing.T) {
 		t.Fatalf("%d zeros printed, want one: for the unnamed zero bar, not the bar with no values:\n%s", got, v)
 	}
 }
+
+// valueChart draws a w-column chart of bars with the given values, each
+// value printed past the end of its bar.
+func valueChart(w int, vals ...float64) string {
+	var data []BarData
+	for i, v := range vals {
+		data = append(data, BarData{Label: string(rune('a' + i)), Values: []BarValue{{Value: v, Style: posStyle}}})
+	}
+	m := New(w, 8, WithDataSet(data), WithMaxValue(150),
+		WithValueLabels(func(v float64) string { return strconv.FormatFloat(v, 'g', -1, 64) }))
+	m.Draw()
+	return ansi.Strip(m.View())
+}
+
+func TestValueLabelsAreWholeOrLeftOut(t *testing.T) {
+	// Five columns, bars at 0-1 and 3-4: "123" is wider than its bar and
+	// has no gap after it at the edge of the chart.
+	v := valueChart(5, 1, 123)
+	if strings.Contains(v, "12") && !strings.Contains(v, "123") {
+		t.Fatalf("value cut to another number:\n%s", v)
+	}
+	if !strings.Contains(v, "123") {
+		t.Fatalf("123 fits over the gap before its bar and should be printed:\n%s", v)
+	}
+	// Three columns with one-column bars: no room for "123" at all.
+	if v := valueChart(3, 1, 123); strings.ContainsAny(v, "23") {
+		t.Fatalf("part of a value that does not fit was printed:\n%s", v)
+	}
+}
+
+func TestValueLabelsOnDifferentRowsDoNotHideEachOther(t *testing.T) {
+	v := valueChart(5, 123, 1)
+	if !strings.Contains(v, "123") || strings.Count(v, "1") != 2 {
+		t.Fatalf("want both 123 and 1, on their own rows:\n%s", v)
+	}
+	// On one row they still must not touch.
+	if v := valueChart(5, 123, 123); strings.Contains(v, "123123") {
+		t.Fatalf("values on one row ran together:\n%s", v)
+	}
+}

@@ -541,7 +541,7 @@ func (m *Model) Draw() {
 func (m *Model) drawValues() {
 	dLen := len(m.data)
 	lastIdx := -1
-	end := -1 // last column a vertical bar's value was printed in
+	ends := map[int]int{} // by row: the column after the last value printed on it
 	for i, b := range m.barIndices {
 		if b < 0 || b >= dLen || b == lastIdx {
 			continue
@@ -585,16 +585,16 @@ func (m *Model) drawValues() {
 					continue
 				}
 			}
-			m.Canvas.SetStringWithStyle(canvas.Point{X: x, Y: y}, text, m.LabelStyle)
+			m.Canvas.SetTextWithStyle(canvas.Point{X: x, Y: y}, text, m.LabelStyle)
 			continue
 		}
-		if tw > m.barWidth+m.barGap {
+		// A value is printed whole or not at all. One wider than its bar
+		// may use the gap beside it, and is moved off the edge of the
+		// chart, where there is no gap, back over the gap before the bar.
+		if tw > m.barWidth+m.barGap || tw > m.Canvas.Width() {
 			continue
 		}
-		x := i + (m.barWidth-tw)/2
-		if x <= end { // would run into the previous value
-			continue
-		}
+		x := max(0, min(i+(m.barWidth-tw)/2, m.Canvas.Width()-tw))
 		var y int
 		if negative {
 			y = m.origin.Y + m.axisOffset() + int(math.Ceil(math.Min(negLen, float64(m.negCells))))
@@ -607,8 +607,12 @@ func (m *Model) drawValues() {
 				continue
 			}
 		}
-		m.Canvas.SetStringWithStyle(canvas.Point{X: x, Y: y}, text, m.LabelStyle)
-		end = x + tw
+		// Only a value on the same row can be run into.
+		if end, used := ends[y]; used && x <= end {
+			continue
+		}
+		m.Canvas.SetTextWithStyle(canvas.Point{X: x, Y: y}, text, m.LabelStyle)
+		ends[y] = x + tw
 	}
 }
 

@@ -29,9 +29,10 @@ func WithStyles(as lipgloss.Style, ls lipgloss.Style) Option {
 }
 
 // WithValueLabels prints each bar's value, formatted by f, just past the end
-// of the bar. A value that does not fit there is left out: above a vertical
-// bar, one wider than the bar and its gap, or one that would run into the
-// value before it. A bar with no values prints nothing.
+// of the bar. A value is printed whole or left out: above a vertical bar,
+// one wider than the bar and its gap, or one that would run into the value
+// before it on the same row, is left out. A bar with no values prints
+// nothing.
 func WithValueLabels(f func(float64) string) Option {
 	return func(m *Model) {
 		m.valueLabel = f
