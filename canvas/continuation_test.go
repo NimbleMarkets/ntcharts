@@ -61,4 +61,19 @@ func TestContinuationKeepsOneColumnPerCell(t *testing.T) {
 	if got := view(c); got != "   " || ansi.StringWidth(got) != 3 {
 		t.Errorf("ShiftRight cutting wide rune: %q", got)
 	}
+
+	// SetTextWithStyle overwriting the second half of a wide glyph clears it,
+	// and a multi-rune sequence whose first rune is narrower blanks all its columns.
+	c = New(4, 1)
+	c.SetTextWithStyle(Point{X: 0, Y: 0}, "界", defaultStyle)
+	c.SetTextWithStyle(Point{X: 1, Y: 0}, "X", defaultStyle)
+	if got := view(c); got != " X  " || ansi.StringWidth(got) != 4 {
+		t.Errorf("SetTextWithStyle over continuation: %q (width %d)", got, ansi.StringWidth(got))
+	}
+	c = New(4, 1)
+	c.SetTextWithStyle(Point{X: 0, Y: 0}, "ABCD", defaultStyle)
+	c.SetTextWithStyle(Point{X: 0, Y: 0}, "\u2764\ufe0f", defaultStyle)
+	if got := view(c); got != "  CD" || ansi.StringWidth(got) != 4 {
+		t.Errorf("SetTextWithStyle sequence blanking over ABCD: %q (width %d)", got, ansi.StringWidth(got))
+	}
 }

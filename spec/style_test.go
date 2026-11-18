@@ -258,3 +258,24 @@ func TestNiceTicksBuildOnExtremeRanges(t *testing.T) {
 		}
 	}
 }
+
+func TestCategoryLabelsWithWideGlyphsKeepTheirColumns(t *testing.T) {
+	for _, ticks := range []bool{true, false} {
+		s := Spec{Type: ChartTypeScatter, Width: 30, Height: 8, XAxis: XAxis{Type: XAxisCategory, Labels: []string{"界", "B"}},
+			Data: Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: "界", Y: 1}, {X: "B", Y: 2}}}}}}
+		plain := s
+		plain.XAxis.Labels = []string{"AA", "B"}
+		plain.Data.Series = []Series{{Name: "v", Values: []DataPoint{{X: "AA", Y: 1}, {X: "B", Y: 2}}}}
+		if ticks {
+			s.XAxis.TickLabels, plain.XAxis.TickLabels = []string{"界", "B"}, []string{"AA", "B"}
+		}
+		got, want := lastLine(view(t, s)), lastLine(view(t, plain))
+		if w := ansi.StringWidth(got); w != 30 {
+			t.Errorf("ticks=%v: label row %q is %d columns wide, want 30", ticks, got, w)
+		}
+		col := func(row string) int { return ansi.StringWidth(row[:strings.Index(row, "B")]) }
+		if col(got) != col(want) {
+			t.Errorf("ticks=%v: B in column %d, want %d as with single-width labels:\n%q\n%q", ticks, col(got), col(want), got, want)
+		}
+	}
+}

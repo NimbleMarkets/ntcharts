@@ -53,7 +53,7 @@ func drawTickLabels(m *linechart.Model, ticks []string, centers []int) {
 			continue
 		}
 		x := min(max(c-tw/2, lo), hi-tw+1)
-		m.Canvas.SetStringWithStyle(canvas.Point{X: start + x, Y: m.Origin().Y + 1}, text, m.LabelStyle)
+		m.Canvas.SetTextWithStyle(canvas.Point{X: start + x, Y: m.Origin().Y + 1}, text, m.LabelStyle)
 		end = x + tw - 1
 	}
 }
@@ -67,7 +67,7 @@ func drawCategoryLabels(m *linechart.Model, labels []string, centers []int) {
 		text := ansi.Truncate(label, max(0, right-left), "")
 		x := start + centers[i] - ansi.StringWidth(text)/2
 		if text != "" && x > end && x >= start && x+ansi.StringWidth(text) <= start+w {
-			m.Canvas.SetStringWithStyle(canvas.Point{X: x, Y: m.Origin().Y + 1}, text, m.LabelStyle)
+			m.Canvas.SetTextWithStyle(canvas.Point{X: x, Y: m.Origin().Y + 1}, text, m.LabelStyle)
 			end = x + ansi.StringWidth(text)
 		}
 	}

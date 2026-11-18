@@ -13,6 +13,7 @@ import (
 	"image"
 	"math"
 	"strings"
+	"unicode/utf8"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -309,6 +310,54 @@ func (m *Model) SetString(p Point, l string) bool {
 // Truncates values execeeding the canvas width.
 func (m *Model) SetStringWithStyle(p Point, l string, s lipgloss.Style) bool {
 	return m.SetRunesWithStyle(p, []rune(l), s)
+}
+
+// SetTextWithStyle draws text starting at coordinates (X, Y) so that it
+// takes as many Cells as it does terminal columns, and returns that number;
+// whatever is drawn after it on the row stays in its column.
+// SetStringWithStyle writes one Cell per rune instead, which is only the
+// same thing for text of single-width runes.
+//
+// A Cell holds one rune and the terminal draws one grapheme cluster in one
+// column or two, so each cluster is drawn as its first rune: a double-width
+// rune is followed by a Continuation Cell, and the combining marks of a
+// cluster ("e" and a combining acute accent) are left out. A cluster whose
+// first rune alone is not as wide as the cluster (an emoji built from a
+// sequence) is left blank. Text is cut at the canvas width, never inside a
+// double-width rune.
+func (m *Model) SetTextWithStyle(p Point, text string, s lipgloss.Style) int {
+	if !m.insideYBounds(p.Y) {
+		return 0
+	}
+	x := p.X
+	for text != "" {
+		cluster, w := ansi.FirstGraphemeCluster(text, ansi.GraphemeWidth)
+		if cluster == "" {
+			break
+		}
+		text = text[len(cluster):]
+		if w <= 0 {
+			continue
+		}
+		if x+w > m.area.Dx() {
+			break
+		}
+		r, _ := utf8.DecodeRuneInString(cluster)
+		if rw := ansi.StringWidth(string(r)); x >= 0 && r != utf8.RuneError && rw == w {
+			m.setCell(x, p.Y, NewCellWithStyle(r, s))
+			if w == 2 {
+				m.setCell(x+1, p.Y, NewCellWithStyle(Continuation, s))
+			}
+		} else {
+			for k := range w {
+				if m.insideXBounds(x + k) {
+					m.setCell(x+k, p.Y, NewCellWithStyle(' ', s))
+				}
+			}
+		}
+		x += w
+	}
+	return x - p.X
 }
 
 // SetRunes copies rune values into canvas CellLine starting at coordinates (X, Y).
