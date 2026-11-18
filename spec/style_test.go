@@ -261,6 +261,43 @@ func TestNiceTicksBuildOnExtremeRanges(t *testing.T) {
 	}
 }
 
+// rowWith returns the first line of v containing sub.
+func rowWith(t *testing.T, v, sub string) string {
+	t.Helper()
+	for _, line := range strings.Split(v, "\n") {
+		if strings.Contains(line, sub) {
+			return line
+		}
+	}
+	t.Fatalf("no line with %q:\n%s", sub, v)
+	return ""
+}
+
+func TestZeroLineIsWholeOnALogXAxis(t *testing.T) {
+	for _, typ := range []ChartType{ChartTypeScatter, ChartTypeLine} {
+		s := Spec{Type: typ, Width: 40, Height: 12, XAxis: XAxis{Scale: ScaleLog}, Options: Options{ZeroLine: true},
+			Data: Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 1.0, Y: -5}, {X: 1000.0, Y: 2}, {X: 1e6, Y: 5}}}}}}
+		line := []rune(rowWith(t, view(t, s), "┄"))
+		first, last, gaps := -1, -1, 0
+		for i, r := range line {
+			if r == '┄' {
+				if first < 0 {
+					first = i
+				}
+				last = i
+			}
+		}
+		for _, r := range line[first:last] {
+			if r == ' ' {
+				gaps++
+			}
+		}
+		if gaps > 0 || last-first < 25 {
+			t.Errorf("%s: zero line has %d holes over columns %d..%d: %q", typ, gaps, first, last, string(line))
+		}
+	}
+}
+
 func TestBarTickLabelsKeepTheCategoryForHitTesting(t *testing.T) {
 	s := Spec{Type: ChartTypeBar, Width: 12, Height: 6,
 		XAxis: XAxis{Labels: []string{"A", "B", "C"}, TickLabels: []string{"a", "b", ""}},

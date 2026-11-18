@@ -1201,12 +1201,17 @@ func seriesSymbol(ser Series) rune {
 	return '•'
 }
 
-// drawZeroLine draws a dashed line at Y = 0 across the plot, beneath the data.
+// drawZeroLine draws a dashed line at Y = 0 across the plot, beneath the
+// data: on every column from that of minX to that of maxX, at the row of
+// zero, so the line is whole whatever the scale of the X axis.
 func drawZeroLine(m *linechart.Model, minX, maxX float64) {
-	w := m.GraphWidth()
-	for col := 0; col < w; col++ {
-		x := minX + (maxX-minX)*float64(col)/float64(max(1, w-1))
-		m.DrawRuneWithStyle(canvas.Float64Point{X: x, Y: 0}, '┄', m.AxisStyle)
+	from, ok := m.PointCell(canvas.Float64Point{X: minX, Y: 0})
+	to, ok2 := m.PointCell(canvas.Float64Point{X: maxX, Y: 0})
+	if !ok || !ok2 {
+		return
+	}
+	for col := from.X; col <= to.X; col++ {
+		m.Canvas.SetCell(canvas.Point{X: col, Y: from.Y}, canvas.NewCellWithStyle('┄', m.AxisStyle))
 	}
 }
 
