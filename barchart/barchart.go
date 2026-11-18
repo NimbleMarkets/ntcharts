@@ -6,6 +6,7 @@ package barchart
 
 import (
 	"math"
+	"slices"
 
 	"github.com/NimbleMarkets/ntcharts/v2/canvas"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas/buffer"
@@ -216,7 +217,11 @@ func (m *Model) axisLabel(b int) string {
 // of labels. The bars keep their Labels, which BarDataFromPoint still
 // returns. Nil labels draw each bar's own Label again.
 func (m *Model) SetAxisLabels(labels []string) {
-	m.axisLabels = labels
+	if labels == nil {
+		m.axisLabels = nil
+	} else {
+		m.axisLabels = slices.Clone(labels)
+	}
 	m.resetOrigin()
 	m.resetScale()
 }
@@ -525,7 +530,7 @@ func (m *Model) Push(lv BarData) {
 	}
 	m.data = append(m.data, m.newDataSet(lv))
 	if m.showAxis && m.horizontal {
-		if lw := ansi.StringWidth(lv.Label); lw > m.labelWidth {
+		if lw := ansi.StringWidth(m.axisLabel(len(m.data) - 1)); lw > m.labelWidth {
 			m.labelWidth = lw
 			rescale = true
 		}
@@ -599,7 +604,11 @@ func (m *Model) drawValues() {
 			var x int
 			if negative {
 				x = m.origin.X - 1 - int(math.Ceil(math.Min(negLen, float64(m.negCells)))) - tw
-				if x < m.labelWidth {
+				minX := 0
+				if m.showAxis && m.labelWidth > 0 {
+					minX = m.labelWidth + 1
+				}
+				if x < minX {
 					continue
 				}
 			} else {

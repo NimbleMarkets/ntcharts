@@ -317,7 +317,7 @@ func (a niceAxis) ticks() []tick {
 		}
 	}
 	lo, hi := tick{pos: 0, value: a.min, label: a.format(0, a.min)}, tick{pos: a.last, value: a.max, label: a.format(a.last, a.max)}
-	if a.clear(lo, hi) && lo.label != hi.label && !(a.labelCells && hi.pos+len(hi.label) > a.size+1) {
+	if a.clear(lo, hi) && lo.label != hi.label {
 		return []tick{lo, hi}
 	}
 	return []tick{lo}

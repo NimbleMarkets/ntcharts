@@ -337,3 +337,91 @@ func TestCategoryLabelsWithWideGlyphsKeepTheirColumns(t *testing.T) {
 		}
 	}
 }
+
+func TestNegativeBarValuesKeepGapAndUseFullLength(t *testing.T) {
+	vert := Spec{
+		Type: ChartTypeBar, Width: 20, Height: 8,
+		XAxis:   XAxis{Labels: []string{"a", "b"}},
+		Options: Options{ShowValues: true},
+		Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: -0.5}, {Y: -0.8}}}}},
+	}
+	vv := view(t, vert)
+	if !strings.HasPrefix(strings.Split(vv, "\n")[0], "─") {
+		t.Fatalf("all-negative vertical chart reserved unused rows above the axis:\n%s", vv)
+	}
+	if !strings.Contains(vv, "-0.5") || !strings.Contains(vv, "-0.8") {
+		t.Fatalf("all-negative vertical values missing:\n%s", vv)
+	}
+
+	horiz := Spec{
+		Type: ChartTypeBar, Width: 20, Height: 6,
+		XAxis:   XAxis{Labels: []string{"Lima", "Oslo"}},
+		Options: Options{Orientation: OrientationHorizontal, ShowValues: true},
+		Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: -100}, {Y: -40}}}}},
+	}
+	hv := view(t, horiz)
+	if strings.Contains(hv, "Lima-100") || !strings.Contains(hv, "Lima") || !strings.Contains(hv, " -100 ") {
+		t.Fatalf("horizontal negative value ran into category label or was omitted:\n%s", hv)
+	}
+}
+
+func TestNiceTicksOnLinearRightAxisWhenLeftIsLog(t *testing.T) {
+	two := 2
+	s := Spec{
+		Type: ChartTypeLine, Width: 50, Height: 14,
+		YAxis:   YAxis{Scale: ScaleLog},
+		Y2Axis:  &YAxis{Min: ptrFloat(0.19), Format: Format{Kind: "number", Precision: &two}},
+		Options: Options{NiceTicks: true},
+		Data: Data{Series: []Series{
+			{Name: "a", Values: []DataPoint{{X: 0.0, Y: 1}, {X: 7.0, Y: 1000}}},
+			{Name: "b", YAxis: YAxisRight, Values: []DataPoint{{X: 0.0, Y: 0.19}, {X: 7.0, Y: 0.351}}},
+		}},
+	}
+	var rightLabels []string
+	for _, l := range strings.Split(view(t, s), "\n") {
+		if i := strings.LastIndexAny(l, "│┘"); i >= 0 {
+			rest := strings.TrimSpace(strings.TrimLeft(l[i:], "│┘"))
+			if rest != "" {
+				rightLabels = append(rightLabels, rest)
+			}
+		}
+	}
+	if len(rightLabels) < 3 {
+		t.Fatalf("right labels = %q", rightLabels)
+	}
+	for _, l := range rightLabels {
+		if v, err := strconv.ParseFloat(l, 64); err != nil || math.Abs(v*20-math.Round(v*20)) > 1e-9 {
+			t.Fatalf("right label %q is not a round 0.05 multiple: %q", l, rightLabels)
+		}
+	}
+}
+
+func TestComboTickLabelsAndNiceTicksResize(t *testing.T) {
+	s := Spec{
+		Type: ChartTypeBar, Width: 50, Height: 10,
+		XAxis:   XAxis{Labels: []string{"2026-Q1", "2026-Q2", "2026-Q3", "2026-Q4"}, TickLabels: []string{"Q1", "", "", "Q4"}},
+		Y2Axis:  &YAxis{},
+		Options: Options{NiceTicks: true},
+		Data: Data{Series: []Series{
+			{Name: "rev", Type: "bar", Values: []DataPoint{{Y: 93}, {Y: 60}, {Y: 80}, {Y: 70}}},
+			{Name: "pct", Type: "line", YAxis: YAxisRight, Values: []DataPoint{{Y: 11}, {Y: 18}, {Y: 14}, {Y: 22}}},
+		}},
+	}
+	built, err := Build(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cm := built.(*ComboModel)
+	row := lastLine(ansi.Strip(cm.View()))
+	if !strings.Contains(row, "Q1") || !strings.Contains(row, "Q4") || strings.Contains(row, "2026-") {
+		t.Fatalf("combo tick labels row = %q", row)
+	}
+	cm.Resize(50, 18)
+	for _, l := range yAxisLabels(ansi.Strip(cm.View())) {
+		if v, err := strconv.ParseFloat(l, 64); err != nil || math.Mod(v, 10) != 0 {
+			t.Fatalf("combo resized Y label %q is not round: %q", l, yAxisLabels(ansi.Strip(cm.View())))
+		}
+	}
+}
+
+func ptrFloat(v float64) *float64 { return &v }

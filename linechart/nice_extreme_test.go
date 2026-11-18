@@ -3,8 +3,11 @@ package linechart
 import (
 	"math"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/charmbracelet/x/ansi"
 )
 
 // returns runs f and fails the test if it has not returned in a second.
@@ -50,5 +53,18 @@ func TestNiceTicksReturnOnExtremeRanges(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestNiceTicksExtremeXLabelsBothEnds(t *testing.T) {
+	m := New(50, 10, 1e16, 1e16+2, 0, 10,
+		WithXLabelFormatter(func(_ int, v float64) string { return strconv.FormatFloat(v, 'f', 0, 64) }),
+		WithNiceTicks(true, true),
+	)
+	m.DrawXYAxisAndLabel()
+	lines := strings.Split(strings.TrimRight(ansi.Strip(m.View()), "\n"), "\n")
+	row := lines[len(lines)-1]
+	if !strings.Contains(row, "10000000000000000") || !strings.Contains(row, "10000000000000002") {
+		t.Fatalf("extreme X range not labelled at both ends: %q", row)
 	}
 }

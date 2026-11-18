@@ -4,6 +4,7 @@ package spec
 
 import (
 	"math"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -18,7 +19,9 @@ import (
 // the resolved data. Panning/zooming are not supported.
 type ComboModel struct {
 	linechart.Model
-	data                CategoricalCombo
+	raw, data           CategoricalCombo
+	tickLabels          []string
+	niceTicks           bool
 	barStyle, lineStyle lipgloss.Style
 }
 
@@ -36,19 +39,22 @@ func buildCombo(s Spec) (*ComboModel, error) {
 	if f := axisLabelFormatter(s.YAxis.Format, ""); f != nil {
 		opts = append(opts, linechart.WithYLabelFormatter(f))
 	}
-	m := &ComboModel{Model: linechart.New(s.Width, s.Height, 0, float64(len(c.Labels)), c.Min, c.Max, opts...), data: c, barStyle: barStyle, lineStyle: lineStyle}
+	m := &ComboModel{
+		Model:      linechart.New(s.Width, s.Height, 0, float64(len(c.Labels)), c.Min, c.Max, opts...),
+		raw:        c,
+		data:       c,
+		tickLabels: slices.Clone(s.XAxis.TickLabels),
+		niceTicks:  s.Options.NiceTicks,
+		barStyle:   barStyle,
+		lineStyle:  lineStyle,
+	}
 	m.LabelStyle = barStyle
 	if s.Theme.Foreground != "" {
 		m.AxisStyle = lipgloss.NewStyle().Foreground(lipgloss.Color(s.Theme.Foreground))
 	}
-	if s.Options.NiceTicks {
+	if m.niceTicks {
 		m.SetNiceTicks(false, true)
-		m.data.Min, m.data.Max = linechart.NiceRange(c.Min, c.Max, m.GraphHeight(), m.YStep())
-		m.SetYRange(m.data.Min, m.data.Max)
-		m.SetViewYRange(m.data.Min, m.data.Max)
-		niceY2Range(&m.Model)
-		a, _ := m.Y2Axis()
-		m.data.Min2, m.data.Max2 = a.Min, a.Max
+		m.applyNiceRanges()
 	}
 	if err := checkGraphSize(m.Model); err != nil {
 		return nil, err
@@ -57,9 +63,26 @@ func buildCombo(s Spec) (*ComboModel, error) {
 	return m, nil
 }
 
+func (m *ComboModel) applyNiceRanges() {
+	if !m.niceTicks || m.GraphHeight() < 1 {
+		return
+	}
+	m.data.Min, m.data.Max = linechart.NiceRange(m.raw.Min, m.raw.Max, m.GraphHeight(), m.YStep())
+	m.SetYRange(m.data.Min, m.data.Max)
+	m.SetViewYRange(m.data.Min, m.data.Max)
+	a, _ := m.Y2Axis()
+	a.Min, a.Max = linechart.NiceRange(m.raw.Min2, m.raw.Max2, m.GraphHeight(), m.YStep())
+	m.SetY2Axis(a)
+	m.data.Min2, m.data.Max2 = a.Min, a.Max
+}
+
 // Resize recomputes category slots and redraws. Windows too small for the axes
 // have an empty canvas and recover when resized larger.
-func (m *ComboModel) Resize(w, h int) { m.Model.Resize(max(0, w), max(0, h)); m.Draw() }
+func (m *ComboModel) Resize(w, h int) {
+	m.Model.Resize(max(0, w), max(0, h))
+	m.applyNiceRanges()
+	m.Draw()
+}
 
 // Update handles window resizing without enabling numeric-axis pan/zoom.
 func (m ComboModel) Update(msg tea.Msg) (ComboModel, tea.Cmd) {
@@ -88,7 +111,11 @@ func (m *ComboModel) Draw() {
 	for x := 0; x < w; x++ {
 		m.Canvas.SetCell(canvas.Point{X: start + x, Y: baseline}, canvas.NewCellWithStyle('─', m.AxisStyle))
 	}
-	drawCategoryLabels(&m.Model, m.data.Labels, centers)
+	if len(m.tickLabels) > 0 {
+		drawTickLabels(&m.Model, m.tickLabels, centers)
+	} else {
+		drawCategoryLabels(&m.Model, m.data.Labels, centers)
+	}
 	for i := range m.data.Labels {
 		// Partition the entire plot into slots; collisions in dense charts remain
 		// deterministic rather than dropping categories or shifting later points.

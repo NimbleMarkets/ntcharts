@@ -209,3 +209,15 @@ func TestAxisLabelsReplaceTheDrawnTextOnly(t *testing.T) {
 		t.Fatalf("axis row %q, want the bars' own labels back", row)
 	}
 }
+
+func TestHorizontalAxisLabelsShownWhenBarsPushedAfterConstruction(t *testing.T) {
+	labels := []string{"shown"}
+	m := New(20, 4, WithHorizontalBars(), WithAxisLabels(labels))
+	labels[0] = "mutated"
+	m.Push(BarData{Label: "hidden", Values: []BarValue{{Value: 1, Style: posStyle}}})
+	m.Draw()
+	view := ansi.Strip(m.View())
+	if !strings.HasPrefix(view, "shown│") {
+		t.Fatalf("horizontal axis label after Push: %q", view)
+	}
+}

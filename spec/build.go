@@ -241,8 +241,12 @@ func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal boo
 	if lo < 0 {
 		sides++
 	}
+	negExtra := 0
+	if horizontal && lo < 0 && labelW > 0 {
+		negExtra = 1
+	}
 	// Each side loses up to one cell to a partly filled bar end.
-	room := length - sides*(reserve+1)
+	room := length - sides*(reserve+1) - negExtra
 	if sides == 0 || room < 2 || (s.YAxis.Max != nil && s.YAxis.Min != nil) {
 		return nil
 	}
@@ -252,8 +256,12 @@ func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal boo
 		posCells = int(math.Ceil(hi*sf)) + reserve
 	}
 	var opts []barchart.Option
-	if s.YAxis.Max == nil && hi > 0 {
-		opts = append(opts, barchart.WithMaxValue(float64(posCells)/sf))
+	if s.YAxis.Max == nil {
+		if hi > 0 {
+			opts = append(opts, barchart.WithMaxValue(float64(posCells)/sf))
+		} else if lo < 0 {
+			opts = append(opts, barchart.WithMaxValue(0))
+		}
 	}
 	if s.YAxis.Min == nil && lo < 0 {
 		opts = append(opts, barchart.WithMinValue(-float64(length-posCells)/sf))
@@ -400,20 +408,23 @@ func newY2Axis(s Spec, a yAxisRef, min, max float64) linechart.Axis {
 	return axis
 }
 
-// niceYRange widens the left Y range of a line or scatter model to whole
-// ticks under Options.NiceTicks (see linechart.NiceRange) and returns it;
-// otherwise, or on a log axis, it returns min and max unchanged.
+// niceYRange widens linear Y ranges of a line or scatter model to whole ticks
+// under Options.NiceTicks (see linechart.NiceRange) and returns the left Y
+// range; otherwise, or on a log left axis, min and max are returned unchanged.
 func niceYRange(s Spec, m *linechart.Model, logY bool, min, max float64) (float64, float64) {
-	if !s.Options.NiceTicks || logY {
+	if !s.Options.NiceTicks {
 		return min, max
 	}
-	lo, hi := linechart.NiceRange(min, max, m.GraphHeight(), m.YStep())
-	if lo != min || hi != max {
-		m.SetYRange(lo, hi)
-		m.SetViewYRange(lo, hi)
+	if !logY {
+		lo, hi := linechart.NiceRange(min, max, m.GraphHeight(), m.YStep())
+		if lo != min || hi != max {
+			m.SetYRange(lo, hi)
+			m.SetViewYRange(lo, hi)
+			min, max = lo, hi
+		}
 	}
 	niceY2Range(m)
-	return lo, hi
+	return min, max
 }
 
 // niceY2Range widens a linear right Y axis to whole ticks, as niceYRange
@@ -427,10 +438,17 @@ func niceY2Range(m *linechart.Model) {
 
 // niceTimeY is niceYRange for a time-series model, once its data is pushed.
 func niceTimeY(s Spec, m *timeserieslinechart.Model, logY bool) {
-	if !s.Options.NiceTicks || logY {
+	if !s.Options.NiceTicks {
 		return
 	}
 	m.Model.SetNiceTicks(false, true)
+	if logY {
+		if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog {
+			a.Min, a.Max = linechart.NiceRange(a.Min, a.Max, m.GraphHeight(), m.YStep())
+			m.SetY2Axis(a)
+		}
+		return
+	}
 	niceY2Range(&m.Model) // before SetYRange, which rescales the data
 	lo, hi := linechart.NiceRange(m.MinY(), m.MaxY(), m.GraphHeight(), m.YStep())
 	m.SetYRange(lo, hi)
@@ -518,7 +536,7 @@ func buildLine(s Spec) (*linechart.Model, error) {
 		opts = append(opts, linechart.WithY2Axis(*y2))
 	}
 	if s.Options.NiceTicks {
-		opts = append(opts, linechart.WithNiceTicks(!logX, !logY))
+		opts = append(opts, linechart.WithNiceTicks(!logX, true))
 	}
 	m := linechart.New(s.Width, s.Height, minX, maxX, minY, maxY, opts...)
 	if err := checkGraphSize(m); err != nil {
@@ -649,7 +667,7 @@ func buildScatter(s Spec) (any, error) {
 		opts = append(opts, linechart.WithY2Axis(*y2))
 	}
 	if s.Options.NiceTicks {
-		opts = append(opts, linechart.WithNiceTicks(!logX, !logY))
+		opts = append(opts, linechart.WithNiceTicks(!logX, true))
 	}
 	m := linechart.New(s.Width, s.Height, minX, maxX, minY, maxY, opts...)
 	if err := checkGraphSize(m); err != nil {
@@ -1130,9 +1148,10 @@ func autoCandleWidth(graphWidth int, times []time.Time, tMin, tMax time.Time) in
 		return 1
 	}
 	w := graphWidth/n - 1
+	var cols []int
 	if n > 1 && tMax.After(tMin) {
 		span := float64(tMax.Sub(tMin))
-		cols := make([]int, n)
+		cols = make([]int, n)
 		for i, t := range times {
 			// Match the draw path's column formula exactly (see
 			// DrawCandleWithOpts / dataSet.tBuf scaling in
@@ -1161,13 +1180,10 @@ func autoCandleWidth(graphWidth int, times []time.Time, tMin, tMax time.Time) in
 	// The first and last candles are drawn inset by half a body so they
 	// stay clear of the axes (CandleColumn); narrow the bodies until the
 	// inset ones also keep a column clear of their neighbours.
-	if n > 1 && tMax.After(tMin) {
-		span := float64(tMax.Sub(tMin))
-		cols := make([]int, n)
-		for i, t := range times {
-			cols[i] = min(int(float64(t.Sub(tMin))/span*float64(graphWidth)), graphWidth-1)
+	if cols != nil {
+		for i, c := range cols {
+			cols[i] = min(c, graphWidth-1)
 		}
-		sort.Ints(cols)
 		for ; w > 1; w -= 2 {
 			half := w / 2
 			first, last := max(cols[0], half), min(cols[n-1], graphWidth-1-half)

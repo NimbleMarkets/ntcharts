@@ -3,7 +3,7 @@
 ## Unreleased
 
  * feat(spec): Styling a host can ask for. Each option is off by default, and a spec that sets none of them draws as before:
-   * `x_axis.tick_labels` replaces the text drawn under each category of a bar chart or categorical line/scatter chart, without changing the categories; empty entries draw nothing, and a label may use the empty slots beside it. A bar keeps its category as its `Label` (the tick labels go to `barchart.WithAxisLabels`), so `BarDataFromPoint` still returns the category.
+   * `x_axis.tick_labels` replaces the text drawn under each category of a bar, combo or categorical line/scatter chart, without changing the categories; empty entries draw nothing, and a label may use the empty slots beside it. A bar keeps its category as its `Label` (the tick labels go to `barchart.WithAxisLabels`), so `BarDataFromPoint` still returns the category.
    * `options.show_values` prints each bar's value at its end (`barchart.WithValueLabels`), widening an unpinned range so the labels fit. A value is printed whole or left out, and only a value on the same row can crowd it out. A category with no name and no value is a spacer and prints nothing; a zero bar prints `0`, also under an empty tick label.
    * `series[].symbol` sets the rune a scatter series draws with (default `•`).
    * `options.zero_line` draws a dashed line at Y = 0 when the range crosses zero, on line, scatter and categorical charts, across every plot column whatever the scale of the X axis.
