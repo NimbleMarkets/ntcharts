@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+ * feat(spec): Styling a host can ask for, all opt-in and off by default:
+   * `x_axis.tick_labels` replaces the text drawn under each category of a bar chart or categorical line/scatter chart, without changing the categories; empty entries draw nothing, and a label may use the empty slots beside it.
+   * `options.show_values` prints each bar's value at its end (`barchart.WithValueLabels`), widening an unpinned range so the labels fit.
+   * `series[].symbol` sets the rune a scatter series draws with (default `•`).
+   * `options.zero_line` draws a dashed line at Y = 0 when the range crosses zero, on line, scatter and categorical charts.
+   * `options.legend_position` (`top`, `bottom`, `none`) tells a host that frames the chart where to put its legend.
  * fix(barchart): A vertical bar's label may run on under the following bars while their labels are empty, stopping a column short of the next label, so a caller can label every few bars of an ordered axis (`"0"`, `""`, `""`, `"20"`, …) and keep each label whole. When every bar is labelled, labels are bound by their bar as before, the last one included. Labels are cut and horizontal label columns are sized by display width instead of bytes (growing as bars are pushed), so a multibyte label (`1951–1980`) is no longer cut mid-rune and bars pushed onto a horizontal chart keep their labels. A label takes one canvas cell per terminal column, so a double-width character (`界`) or a combining mark no longer shifts the labels after it away from their bars: a double-width rune is followed by a `canvas.Continuation` cell, which `canvas.View` draws nothing for, overwriting either half clears the other, combining marks are left out, and multi-rune emoji sequences whose first rune is narrower than the cluster are blanked across their full width.
 
  * Make interactive focus and selection visible on monochrome bars using ASCII badges and distinct focus/selection colors instead of underlining or reversing solid blocks.
