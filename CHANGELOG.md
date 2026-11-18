@@ -2,7 +2,7 @@
 
 ## Unreleased
 
- * fix(barchart): A vertical bar's label may run on under the following bars while their labels are empty, stopping a column short of the next label, so a caller can label every few bars of an ordered axis (`"0"`, `""`, `""`, `"20"`, …) and keep each label whole. When every bar is labelled, labels are bound by their bar as before, the last one included. Labels are cut by display width instead of bytes, so a multibyte label (`1951–1980`) is no longer cut mid-rune.
+ * fix(barchart): A vertical bar's label may run on under the following bars while their labels are empty, stopping a column short of the next label, so a caller can label every few bars of an ordered axis (`"0"`, `""`, `""`, `"20"`, …) and keep each label whole. When every bar is labelled, labels are bound by their bar as before, the last one included. Labels are cut by display width instead of bytes, so a multibyte label (`1951–1980`) is no longer cut mid-rune. A label takes one canvas cell per terminal column, so a double-width character (`界`) or a combining mark no longer shifts the labels after it away from their bars: a double-width rune is followed by a `canvas.Continuation` cell, which `canvas.View` draws nothing for, and combining marks are left out (a cell holds one rune).
 
  * Make interactive focus and selection visible on monochrome bars using ASCII badges and distinct focus/selection colors instead of underlining or reversing solid blocks.
 

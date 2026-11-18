@@ -16,6 +16,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 	zone "github.com/lrstanley/bubblezone/v2"
 )
 
@@ -117,6 +118,13 @@ func CanvasFloat64Point(origin Point, p Float64Point) (r Float64Point) {
 }
 
 var defaultStyle = lipgloss.NewStyle()
+
+// Continuation is the Rune of the cell after a double-width rune (a CJK
+// character, say), which takes two terminal columns but one Cell. View draws
+// nothing for it, so the row keeps one column per Cell. Where the cell
+// before it does not hold a double-width rune, or lies outside the view, it
+// is drawn as a blank.
+const Continuation rune = -1
 
 // Cell contains a rune and lipgloss Style for rendering
 type Cell struct {
@@ -512,6 +520,11 @@ func (m Model) Update(msg tea.Msg) (Model, tea.Cmd) {
 	return m, nil
 }
 
+// isWide reports whether r takes two terminal columns.
+func isWide(r rune) bool {
+	return r >= 0x1100 && ansi.StringWidth(string(r)) == 2
+}
+
 // View returns a string used by the bubbletea framework to display the canvas.
 func (m Model) View() (r string) {
 	var sb strings.Builder
@@ -528,9 +541,18 @@ func (m Model) View() (r string) {
 				break
 			}
 			cell := m.content[i][j]
-			if cell.Rune == 0 {
+			last := j == endX || j == m.area.Dx()-1
+			switch {
+			case cell.Rune == Continuation:
+				// the second column of the double-width rune before it
+				if j == m.cursor.X || !isWide(m.content[i][j-1].Rune) {
+					sb.WriteString(cell.Style.Render(" "))
+				}
+			case cell.Rune == 0,
+				// a double-width rune cut in half by the edge of the view
+				last && j+1 < m.area.Dx() && m.content[i][j+1].Rune == Continuation && isWide(cell.Rune):
 				sb.WriteString(cell.Style.Render(" "))
-			} else {
+			default:
 				sb.WriteString(cell.Style.Render(string(cell.Rune)))
 			}
 		}

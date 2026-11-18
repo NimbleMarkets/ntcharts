@@ -6,6 +6,7 @@ package barchart
 
 import (
 	"math"
+	"unicode/utf8"
 
 	"github.com/NimbleMarkets/ntcharts/v2/canvas"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas/buffer"
@@ -628,7 +629,7 @@ func (m *Model) drawAxisAndLabels() {
 			continue
 		}
 		if m.horizontal {
-			m.Canvas.SetStringWithStyle(canvas.Point{X: 0, Y: s.col}, ansi.Truncate(l, m.labelWidth, ""), m.LabelStyle)
+			m.setLabel(canvas.Point{X: 0, Y: s.col}, l, m.labelWidth)
 			continue
 		}
 		room := m.barWidth
@@ -642,7 +643,41 @@ func (m *Model) drawAxisAndLabels() {
 			}
 			room = max(room, end-s.col)
 		}
-		m.Canvas.SetStringWithStyle(canvas.Point{X: s.col, Y: m.Canvas.Height() - 1}, ansi.Truncate(l, room, ""), m.LabelStyle)
+		m.setLabel(canvas.Point{X: s.col, Y: m.Canvas.Height() - 1}, l, room)
+	}
+}
+
+// setLabel draws text at p, cut to room terminal columns, so that it takes
+// as many canvas cells as it does columns and whatever is drawn after it
+// stays in its column. The canvas holds one rune per cell and the terminal
+// one grapheme cluster per column or two, so each cluster is drawn as its
+// first rune: a double-width rune is followed by a canvas.Continuation cell,
+// and the combining marks of a cluster ("e" and a combining acute accent)
+// are left out. A cluster whose first rune alone is not as wide as the
+// cluster (an emoji built from a sequence) is left blank.
+func (m *Model) setLabel(p canvas.Point, text string, room int) {
+	text = ansi.Truncate(text, room, "")
+	x := p.X
+	for text != "" {
+		cluster, w := ansi.FirstGraphemeCluster(text, ansi.GraphemeWidth)
+		if cluster == "" {
+			break
+		}
+		text = text[len(cluster):]
+		if w <= 0 {
+			continue
+		}
+		if x+w > m.Canvas.Width() {
+			break
+		}
+		r, _ := utf8.DecodeRuneInString(cluster)
+		if rw := ansi.StringWidth(string(r)); r != utf8.RuneError && rw >= 1 && rw <= w {
+			m.Canvas.SetCell(canvas.Point{X: x, Y: p.Y}, canvas.NewCellWithStyle(r, m.LabelStyle))
+			if rw == 2 {
+				m.Canvas.SetCell(canvas.Point{X: x + 1, Y: p.Y}, canvas.NewCellWithStyle(canvas.Continuation, m.LabelStyle))
+			}
+		}
+		x += w
 	}
 }
 

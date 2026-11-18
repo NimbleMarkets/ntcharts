@@ -61,13 +61,54 @@ func TestLabelsCutByWidthNotBytes(t *testing.T) {
 }
 
 func TestHorizontalLabelsCutByWidth(t *testing.T) {
-	// The label column is sized when the orientation is set, so the data
-	// goes in first.
+	// The label column is sized when the orientation is set, so "ab" makes
+	// it two columns wide and the label pushed afterwards has to be cut.
+	// Its first two columns are five bytes; two bytes would be "é" alone.
 	bc := New(20, 4, WithDataSet([]BarData{
-		{Label: "é–ü", Values: []BarValue{{Value: 1, Style: posStyle}}},
+		{Label: "ab", Values: []BarValue{{Value: 1, Style: posStyle}}},
+	}), WithHorizontalBars())
+	bc.Push(BarData{Label: "é–ü", Values: []BarValue{{Value: 1, Style: posStyle}}})
+	bc.Draw()
+	view := ansi.Strip(bc.View())
+	if !strings.Contains(view, "\né–│") {
+		t.Fatalf("horizontal multibyte label not cut to é–: %q", view)
+	}
+}
+
+// A label takes as many canvas cells as terminal columns, so the labels
+// after it stay under their bars.
+func TestLabelsKeepLaterLabelsInTheirColumns(t *testing.T) {
+	// Five columns: bars at columns 0-1 and 3-4.
+	for _, tc := range []struct{ name, first, want string }{
+		{"plain", "ab", "ab B "},
+		{"double-width", "界", "界 B "},
+		{"double-width, cut", "界界", "界 B "},
+		{"double-width in the second column", "a界", "a  B "},
+		{"combining mark", "e\u0301x", "ex B "},
+		{"zero-width joiner", "a\u200db", "ab B "},
+	} {
+		row := labelRow(5, tc.first, "B")
+		if w := ansi.StringWidth(row); w != 5 {
+			t.Errorf("%s: row %q is %d columns wide, want 5", tc.name, row, w)
+		}
+		if col := ansi.StringWidth(row[:strings.Index(row, "B")]); col != 3 {
+			t.Errorf("%s: B is in column %d of %q, want 3", tc.name, col, row)
+		}
+		if row != tc.want {
+			t.Errorf("%s: row %q, want %q", tc.name, row, tc.want)
+		}
+	}
+}
+
+func TestHorizontalLabelsKeepTheAxisInItsColumn(t *testing.T) {
+	bc := New(20, 4, WithDataSet([]BarData{
+		{Label: "界界", Values: []BarValue{{Value: 1, Style: posStyle}}},
+		{Label: "abcd", Values: []BarValue{{Value: 1, Style: posStyle}}},
 	}), WithHorizontalBars())
 	bc.Draw()
-	if view := ansi.Strip(bc.View()); strings.ContainsRune(view, '�') || !strings.Contains(view, "é–ü") {
-		t.Fatalf("horizontal multibyte label: %q", view)
+	for _, line := range strings.Split(ansi.Strip(bc.View()), "\n") {
+		if w := ansi.StringWidth(line); w != 20 {
+			t.Errorf("line %q is %d columns wide, want 20", line, w)
+		}
 	}
 }
