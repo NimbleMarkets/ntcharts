@@ -329,7 +329,7 @@ func (m *Model) SetTextWithStyle(p Point, text string, s lipgloss.Style) int {
 	if !m.insideYBounds(p.Y) {
 		return 0
 	}
-	x := p.X
+	x, drawn := p.X, 0
 	for text != "" {
 		cluster, w := ansi.FirstGraphemeCluster(text, ansi.GraphemeWidth)
 		if cluster == "" {
@@ -348,16 +348,18 @@ func (m *Model) SetTextWithStyle(p Point, text string, s lipgloss.Style) int {
 			if w == 2 {
 				m.setCell(x+1, p.Y, NewCellWithStyle(Continuation, s))
 			}
+			drawn += w
 		} else {
 			for k := range w {
 				if m.insideXBounds(x + k) {
 					m.setCell(x+k, p.Y, NewCellWithStyle(' ', s))
+					drawn++
 				}
 			}
 		}
 		x += w
 	}
-	return x - p.X
+	return drawn
 }
 
 // SetRunes copies rune values into canvas CellLine starting at coordinates (X, Y).

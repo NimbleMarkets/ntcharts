@@ -3,6 +3,7 @@
 package wavelinechart
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -119,5 +120,25 @@ func TestScaleCanChangeAfterPlotting(t *testing.T) {
 	m.Draw()
 	if m.View() != linear.View() {
 		t.Fatalf("back to linear differs:\n%s\n--- want ---\n%s", m.View(), linear.View())
+	}
+}
+
+func TestSetNiceTicksRescalesWaveData(t *testing.T) {
+	build := func(opts ...Option) Model {
+		lc := linechart.New(36, 8, 0, 10, 0, 10,
+			linechart.WithYLabelFormatter(func(_ int, v float64) string { return fmt.Sprintf("%.6g", v) }))
+		m := New(36, 8, append([]Option{WithLineChart(&lc)}, opts...)...)
+		m.Plot(canvas.Float64Point{X: 0, Y: 1})
+		m.Plot(canvas.Float64Point{X: 10, Y: 9})
+		return m
+	}
+	want := build(WithNiceTicks(false, true))
+	want.Draw()
+
+	m := build()
+	m.SetNiceTicks(false, true)
+	m.Draw()
+	if m.View() != want.View() {
+		t.Fatalf("SetNiceTicks left stale wave coordinates:\n%s\n--- want ---\n%s", m.View(), want.View())
 	}
 }

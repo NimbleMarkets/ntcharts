@@ -85,4 +85,17 @@ func TestContinuationKeepsOneColumnPerCell(t *testing.T) {
 	if got := view(c); got != "  CD" || ansi.StringWidth(got) != 4 {
 		t.Errorf("SetTextWithStyle sequence blanking over ABCD: %q (width %d)", got, ansi.StringWidth(got))
 	}
+
+	// Text clipped off the left edge counts only columns drawn inside the canvas.
+	c = New(4, 1)
+	if n := c.SetTextWithStyle(Point{X: -3, Y: 0}, "ab", defaultStyle); n != 0 || view(c) != "    " {
+		t.Errorf("SetTextWithStyle fully left-clipped: n=%d, view=%q", n, view(c))
+	}
+	if n := c.SetTextWithStyle(Point{X: -1, Y: 0}, "ab", defaultStyle); n != 1 || view(c) != "b   " {
+		t.Errorf("SetTextWithStyle partially left-clipped: n=%d, view=%q", n, view(c))
+	}
+	c = New(4, 1)
+	if n := c.SetTextWithStyle(Point{X: -1, Y: 0}, "界b", defaultStyle); n != 2 || view(c) != " b  " {
+		t.Errorf("SetTextWithStyle left-clipped wide rune: n=%d, view=%q", n, view(c))
+	}
 }

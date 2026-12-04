@@ -59,6 +59,7 @@ func New(w, h int, opts ...Option) Model {
 		opt(&m)
 	}
 	m.UpdateGraphSizes()
+	m.rescaleData()
 	if _, ok := m.dSets[DefaultDataSetName]; !ok {
 		m.dSets[DefaultDataSetName] = m.newDataSet()
 	}
@@ -110,6 +111,13 @@ func (m *Model) ClearDataSet(n string) {
 	if ds, ok := m.dSets[n]; ok {
 		ds.sBuf.Clear()
 	}
+}
+
+// SetNiceTicks sets whether a linear X or Y axis labels round values.
+// See linechart.Model.SetNiceTicks. Existing data will be rescaled.
+func (m *Model) SetNiceTicks(x, y bool) {
+	m.Model.SetNiceTicks(x, y)
+	m.rescaleData()
 }
 
 // SetYScale sets the scale of the Y axis. See linechart.Model.SetYScale.

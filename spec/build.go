@@ -213,8 +213,13 @@ func compactValue(v float64) string {
 // below) a vertical bar, the label's width beside a horizontal one.
 func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal bool, format func(float64) string) []barchart.Option {
 	var hi, lo float64
+	hasZero := false
 	textW, labelW := 0, 0
 	for i, d := range data {
+		labelW = max(labelW, ansi.StringWidth(display[i]))
+		if len(d.Values) == 0 {
+			continue
+		}
 		var pos, neg, total float64
 		for _, v := range d.Values {
 			total += v.Value
@@ -224,9 +229,11 @@ func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal boo
 				pos += v.Value
 			}
 		}
+		if total == 0 {
+			hasZero = true
+		}
 		hi, lo = math.Max(hi, pos), math.Min(lo, neg)
 		textW = max(textW, ansi.StringWidth(format(total)))
-		labelW = max(labelW, ansi.StringWidth(display[i]))
 	}
 	// Cells along the value direction, and the cells a label needs past a
 	// bar end: a row, or the label's width and a gap.
@@ -241,23 +248,30 @@ func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal boo
 	if lo < 0 {
 		sides++
 	}
+	zeroCells := 0
+	if hi == 0 && lo < 0 && hasZero && s.YAxis.Max == nil {
+		zeroCells = 1
+		if horizontal {
+			zeroCells = ansi.StringWidth(format(0)) + 1
+		}
+	}
 	negExtra := 0
 	if horizontal && lo < 0 && labelW > 0 {
 		negExtra = 1
 	}
 	// Each side loses up to one cell to a partly filled bar end.
-	room := length - sides*(reserve+1) - negExtra
+	room := length - sides*(reserve+1) - zeroCells - negExtra
 	if sides == 0 || room < 2 || (s.YAxis.Max != nil && s.YAxis.Min != nil) {
 		return nil
 	}
 	sf := float64(room) / (hi - lo) // cells per unit
-	posCells := 0
+	posCells := zeroCells
 	if hi > 0 {
 		posCells = int(math.Ceil(hi*sf)) + reserve
 	}
 	var opts []barchart.Option
 	if s.YAxis.Max == nil {
-		if hi > 0 {
+		if posCells > 0 {
 			opts = append(opts, barchart.WithMaxValue(float64(posCells)/sf))
 		} else if lo < 0 {
 			opts = append(opts, barchart.WithMaxValue(0))
@@ -441,7 +455,7 @@ func niceTimeY(s Spec, m *timeserieslinechart.Model, logY bool) {
 	if !s.Options.NiceTicks {
 		return
 	}
-	m.Model.SetNiceTicks(false, true)
+	m.SetNiceTicks(false, true)
 	if logY {
 		if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog {
 			a.Min, a.Max = linechart.NiceRange(a.Min, a.Max, m.GraphHeight(), m.YStep())

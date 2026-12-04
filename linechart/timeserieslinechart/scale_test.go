@@ -3,6 +3,7 @@
 package timeserieslinechart
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -191,5 +192,31 @@ func TestScaleCanChangeAfterPushing(t *testing.T) {
 		if m.View() != linear.View() {
 			t.Fatalf("%s: back to linear differs:\n%s\n--- want ---\n%s", name, m.View(), linear.View())
 		}
+	}
+}
+
+func TestSetNiceTicksRescalesTimeSeries(t *testing.T) {
+	build := func(opts ...Option) Model {
+		m := New(36, 8, append([]Option{
+			WithTimeRange(day0, day0.Add(24*time.Hour)),
+			WithYRange(0, 10),
+			WithYLabelFormatter(func(_ int, v float64) string { return fmt.Sprintf("%.6g", v) }),
+		}, opts...)...)
+		m.Push(TimePoint{Time: day0, Value: 1})
+		m.Push(TimePoint{Time: day0.Add(24 * time.Hour), Value: 9})
+		return m
+	}
+	want := build(WithNiceTicks(false, true))
+	want.DrawBraille()
+
+	m := build()
+	wBefore := m.GraphWidth()
+	m.SetNiceTicks(false, true)
+	if m.GraphWidth() <= wBefore {
+		t.Fatalf("expected GraphWidth to grow under nice Y ticks (%d -> %d)", wBefore, m.GraphWidth())
+	}
+	m.DrawBraille()
+	if m.View() != want.View() {
+		t.Fatalf("SetNiceTicks left stale X coordinates:\n%s\n--- want ---\n%s", m.View(), want.View())
 	}
 }

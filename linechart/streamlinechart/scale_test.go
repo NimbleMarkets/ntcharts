@@ -3,6 +3,7 @@
 package streamlinechart
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 
@@ -89,5 +90,34 @@ func TestScaleCanChangeAfterPushing(t *testing.T) {
 	m.Draw()
 	if m.View() != linear.View() {
 		t.Fatalf("back to linear differs:\n%s\n--- want ---\n%s", m.View(), linear.View())
+	}
+}
+
+func TestSetNiceTicksRescalesStreamBuffer(t *testing.T) {
+	build := func(n int, opts ...Option) Model {
+		lc := linechart.New(36, 8, 0, 10, 0, 10,
+			linechart.WithYLabelFormatter(func(_ int, v float64) string { return fmt.Sprintf("%.6g", v) }))
+		m := New(36, 8, append([]Option{WithLineChart(&lc)}, opts...)...)
+		for i := range n {
+			m.Push(float64(i % 10))
+		}
+		return m
+	}
+	wantGrow := build(15, WithNiceTicks(false, true))
+	wantGrow.Draw()
+	m := build(15)
+	m.SetNiceTicks(false, true)
+	m.Draw()
+	if m.View() != wantGrow.View() {
+		t.Fatalf("SetNiceTicks grow left stale stream buffer:\n%s\n--- want ---\n%s", m.View(), wantGrow.View())
+	}
+
+	wantShrink := build(34)
+	wantShrink.Draw()
+	m2 := build(34, WithNiceTicks(false, true))
+	m2.SetNiceTicks(false, false)
+	m2.Draw()
+	if m2.View() != wantShrink.View() {
+		t.Fatalf("SetNiceTicks shrink left stale stream buffer:\n%s\n--- want ---\n%s", m2.View(), wantShrink.View())
 	}
 }

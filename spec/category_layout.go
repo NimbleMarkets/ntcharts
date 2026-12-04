@@ -43,7 +43,9 @@ func drawTickLabels(m *linechart.Model, ticks []string, centers []int) {
 		if k+1 < len(at) {
 			hi = (c+centers[at[k+1]]+1)/2 - 1
 		}
-		lo = max(lo, end+2)
+		if end >= 0 {
+			lo = max(lo, end+2)
+		}
 		if hi < lo {
 			continue
 		}

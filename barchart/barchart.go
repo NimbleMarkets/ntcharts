@@ -598,7 +598,7 @@ func (m *Model) drawValues() {
 		if tw == 0 {
 			continue
 		}
-		negative := total < 0
+		negative := total < 0 || (total == 0 && posLen == 0 && m.posCells == 0 && m.negCells > 0)
 		if m.horizontal {
 			y := i
 			var x int

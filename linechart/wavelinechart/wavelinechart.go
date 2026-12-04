@@ -61,6 +61,7 @@ func New(w, h int, opts ...Option) Model {
 		opt(&m)
 	}
 	m.UpdateGraphSizes()
+	m.rescaleData()
 	if _, ok := m.dSets[DefaultDataSetName]; !ok {
 		m.dSets[DefaultDataSetName] = m.newDataSet()
 	}
@@ -166,6 +167,13 @@ func (m *Model) graphPoints(n string, ds *dataSet) []canvas.Float64Point {
 		points = append(points, m.ScaleFloat64PointForLine(p))
 	}
 	return points
+}
+
+// SetNiceTicks sets whether a linear X or Y axis labels round values.
+// See linechart.Model.SetNiceTicks. Existing data will be rescaled.
+func (m *Model) SetNiceTicks(x, y bool) {
+	m.Model.SetNiceTicks(x, y)
+	m.rescaleData()
 }
 
 // SetXScale sets the scale of the X axis. See linechart.Model.SetXScale.

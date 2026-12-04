@@ -478,3 +478,57 @@ func TestNiceTicksCheckGraphSizeAfterWidening(t *testing.T) {
 		}
 	}
 }
+
+func TestZeroBarKeepsValueLabelWhenOtherBarsAreNegative(t *testing.T) {
+	for _, orient := range []string{OrientationVertical, OrientationHorizontal} {
+		s := Spec{
+			Type: ChartTypeBar, Width: 32, Height: 10,
+			XAxis:   XAxis{Labels: []string{"a", "b"}},
+			Options: Options{Orientation: orient, ShowValues: true},
+			Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: -5}, {Y: 0}}}}},
+		}
+		v := view(t, s)
+		if !strings.Contains(v, "-5") || !strings.Contains(v, "0") {
+			t.Fatalf("%s unpinned [-5, 0] lost a value label:\n%s", orient, v)
+		}
+		// Even with Max pinned to 0 (no positive cells), 0 still prints on the negative side.
+		s.YAxis.Max = ptrFloat(0)
+		vPinned := view(t, s)
+		if !strings.Contains(vPinned, "-5") || !strings.Contains(vPinned, "0") {
+			t.Fatalf("%s Max=0 pinned [-5, 0] lost a value label:\n%s", orient, vPinned)
+		}
+	}
+}
+
+func TestSparseCategoryTicksCanStartAtFirstPlotColumn(t *testing.T) {
+	// Plot width is 4 (Width 6 minus 2 Y-axis cols): 4 categories have 1-col slots at cols 0..3.
+	// Tick 0 ("A") has hi=0 and must appear at plot col 0; tick 2 ("CD") has lo=1..hi=3 and fits whole.
+	s := Spec{
+		Type: ChartTypeScatter, Width: 6, Height: 5,
+		XAxis: XAxis{
+			Type:       XAxisCategory,
+			Labels:     []string{"c0", "c1", "c2", "c3"},
+			TickLabels: []string{"A", "B", "", ""},
+		},
+		Data: Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: "c0", Y: 1}, {X: "c1", Y: 2}}}}},
+	}
+	row := lastLine(view(t, s))
+	if !strings.Contains(row, "A") {
+		t.Fatalf("first 1-column tick label disappeared from %q", row)
+	}
+
+	// Exact-fit first label across cols 0..2 ("Jan" in 3 columns before midpoint to "Jun" at col 5).
+	s2 := Spec{
+		Type: ChartTypeLine, Width: 9, Height: 5,
+		XAxis: XAxis{
+			Type:       XAxisCategory,
+			Labels:     []string{"m1", "m2", "m3", "m4", "m5", "m6", "m7"},
+			TickLabels: []string{"Jan", "", "", "", "", "Jun", ""},
+		},
+		Data: Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: "m1", Y: 1}, {X: "m6", Y: 2}}}}},
+	}
+	row2 := lastLine(view(t, s2))
+	if !strings.Contains(row2, "Jan") || !strings.Contains(row2, "Jun") {
+		t.Fatalf("exact-fit first tick label was truncated in %q", row2)
+	}
+}

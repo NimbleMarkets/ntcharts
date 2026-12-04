@@ -191,6 +191,13 @@ func (m *Model) graphPoints(n string, ds *dataSet) (points []canvas.Float64Point
 	return points, ok
 }
 
+// SetNiceTicks sets whether a linear X or Y axis labels round values.
+// See linechart.Model.SetNiceTicks. Existing data will be rescaled.
+func (m *Model) SetNiceTicks(x, y bool) {
+	m.Model.SetNiceTicks(x, y)
+	m.rescaleData()
+}
+
 // SetYScale sets the scale of the Y axis. See linechart.Model.SetYScale.
 // On a log Y axis, values that are not greater than zero are not drawn:
 // lines break around them and their candles are left out.

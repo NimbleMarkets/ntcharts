@@ -332,6 +332,7 @@ func NiceRange(min, max float64, size, step int) (float64, float64) {
 	if !(max > min) || size <= 0 || step <= 0 {
 		return min, max
 	}
+	origMin, origMax := min, max
 	for range 4 {
 		var stride float64
 		for _, s := range niceStrides(max-min, size) {
@@ -341,11 +342,19 @@ func NiceRange(min, max float64, size, step int) (float64, float64) {
 			}
 		}
 		if stride == 0 {
-			return min, max
+			break
 		}
-		lo := math.Floor(min/stride+1e-9) * stride
-		hi := math.Ceil(max/stride-1e-9) * stride
-		if math.IsInf(lo, 0) || math.IsInf(hi, 0) || math.IsInf(hi-lo, 0) {
+		kLo := math.Floor(min/stride + 1e-9)
+		lo := kLo * stride
+		if lo > origMin {
+			lo = (kLo - 1) * stride
+		}
+		kHi := math.Ceil(max/stride - 1e-9)
+		hi := kHi * stride
+		if hi < origMax {
+			hi = (kHi + 1) * stride
+		}
+		if math.IsInf(lo, 0) || math.IsInf(hi, 0) || math.IsInf(hi-lo, 0) || lo > origMin || hi < origMax {
 			break
 		}
 		if lo == min && hi == max {

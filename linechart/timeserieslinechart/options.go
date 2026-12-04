@@ -74,6 +74,14 @@ func WithXYSteps(x, y int) Option {
 	}
 }
 
+// WithNiceTicks sets whether a linear X or Y axis labels round values
+// where they fall, rather than every xStep / yStep cells. See Model.SetNiceTicks.
+func WithNiceTicks(x, y bool) Option {
+	return func(m *Model) {
+		m.SetNiceTicks(x, y)
+	}
+}
+
 // WithYScale sets the scale of the Y axis: linechart.ScaleLinear (the
 // default) or linechart.ScaleLog. See Model.SetYScale.
 // The X axis is time and is always linear.

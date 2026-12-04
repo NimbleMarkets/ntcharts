@@ -617,8 +617,15 @@ func TestNiceRange(t *testing.T) {
 		{0, 9.3, 0, 10, 10, 2},
 		{-3.2, 7.9, -4, 8, 12, 2},
 		{5, 5, 5, 5, 10, 2},
+		{0, math.Nextafter(10, 11), 0, 15, 10, 2},
+		{math.Nextafter(-10, -11), 0, -15, 0, 10, 2},
+		{math.Nextafter(0, -1), 10, -5, 10, 10, 2},
 	} {
-		if lo, hi := NiceRange(c.min, c.max, c.size, c.step); lo != c.wantMin || hi != c.wantMax {
+		lo, hi := NiceRange(c.min, c.max, c.size, c.step)
+		if lo > c.min || hi < c.max {
+			t.Errorf("NiceRange(%v, %v, %d, %d) = %v, %v narrowed input range", c.min, c.max, c.size, c.step, lo, hi)
+		}
+		if lo != c.wantMin || hi != c.wantMax {
 			t.Errorf("NiceRange(%v, %v, %d, %d) = %v, %v; want %v, %v", c.min, c.max, c.size, c.step, lo, hi, c.wantMin, c.wantMax)
 		}
 	}
