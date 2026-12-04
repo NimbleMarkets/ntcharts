@@ -20,6 +20,7 @@ type CategoricalModel struct {
 	linechart.Model
 	labels []string
 	data   Spec // copied, with each point's X replaced by its category index
+	raw    rawYRanges
 }
 
 func buildCategorical(s Spec) (*CategoricalModel, error) {
@@ -101,16 +102,13 @@ func buildCategorical(s Spec) (*CategoricalModel, error) {
 		}
 		data.Data.Series[i].Values = points
 	}
-	var base *linechart.Model
+	var base linechart.Model
+	var raw rawYRanges
 	var err error
 	if s.Type == ChartTypeLine {
-		base, err = buildLine(data)
+		base, raw, err = buildLineWithRaw(data)
 	} else {
-		var model any
-		model, err = buildScatter(data)
-		if err == nil {
-			base = model.(*linechart.Model)
-		}
+		base, raw, err = buildScatterWithRaw(data)
 	}
 	if err != nil {
 		return nil, err
@@ -119,13 +117,32 @@ func buildCategorical(s Spec) (*CategoricalModel, error) {
 	base.SetNiceTicks(false, s.Options.NiceTicks)
 	base.SetXRange(0, float64(len(labels)))
 	base.SetViewXRange(0, float64(len(labels)))
-	m := &CategoricalModel{Model: *base, labels: labels, data: data}
+	m := &CategoricalModel{Model: base, labels: labels, data: data, raw: raw}
 	m.Draw()
 	return m, nil
 }
 
+func (m *CategoricalModel) applyNiceRanges() {
+	if !m.data.Options.NiceTicks || m.GraphHeight() < 1 {
+		return
+	}
+	if m.data.YAxis.Scale != ScaleLog {
+		lo, hi := linechart.NiceRange(m.raw.min, m.raw.max, m.GraphHeight(), m.YStep())
+		m.SetYRange(lo, hi)
+		m.SetViewYRange(lo, hi)
+	}
+	if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog {
+		a.Min, a.Max = linechart.NiceRange(m.raw.min2, m.raw.max2, m.GraphHeight(), m.YStep())
+		m.SetY2Axis(a)
+	}
+}
+
 // Resize redraws category slots and labels without discarding the data.
-func (m *CategoricalModel) Resize(w, h int) { m.Model.Resize(max(0, w), max(0, h)); m.Draw() }
+func (m *CategoricalModel) Resize(w, h int) {
+	m.Model.Resize(max(0, w), max(0, h))
+	m.applyNiceRanges()
+	m.Draw()
+}
 
 // Update accepts window sizes without allowing numeric category-axis pan/zoom.
 func (m CategoricalModel) Update(msg tea.Msg) (CategoricalModel, tea.Cmd) {

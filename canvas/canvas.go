@@ -537,8 +537,12 @@ func (m *Model) ShiftLeft() {
 		if len(cl) == 0 {
 			continue
 		}
+		wasWide := isWide(cl[0].Rune)
 		copy(cl, cl[1:])
 		cl[len(cl)-1] = Cell{}
+		if wasWide && cl[0].Rune == Continuation {
+			cl[0].Rune = ' '
+		}
 	}
 }
 

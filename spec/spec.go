@@ -161,7 +161,7 @@ type XAxis struct {
 	// cells at X = i and is drawn under the plot.
 	Labels []string `json:"labels,omitempty"`
 	// TickLabels optionally replaces the text drawn under each category of a
-	// bar chart or a categorical line/scatter chart, without changing the
+	// bar, combo or categorical line/scatter chart, without changing the
 	// categories themselves: TickLabels[i] is drawn for Labels[i]. An empty
 	// entry draws nothing there, and a label may then run on across the empty
 	// slots beside it, so a caller can label every few categories of an
@@ -363,11 +363,12 @@ type Options struct {
 	// crosses zero (line, scatter and categorical line/scatter charts).
 	ZeroLine bool `json:"zero_line,omitempty"`
 	// NiceTicks labels a linear value axis with round values (1, 2 or 5
-	// times a power of ten, or 25 times one) where they fall, and widens the
-	// left Y range, pinned bounds included, to whole multiples of that
-	// stride so it starts and ends on a label, as Vega-Lite's nice scales
-	// do (line, scatter, timeseries, OHLC and combo charts; a categorical
-	// or time X axis keeps its own labels).
+	// times a power of ten, or 25 times one) where they fall, and widens
+	// linear Y ranges (including y2_axis and pinned bounds) to whole
+	// multiples of that stride so they start and end on a label, as
+	// Vega-Lite's nice scales do (line, scatter, timeseries, OHLC, combo and
+	// categorical line/scatter charts; a categorical or time X axis keeps
+	// its own labels).
 	NiceTicks bool `json:"nice_ticks,omitempty"`
 	// LegendPosition says where a host that frames the chart should put its
 	// legend: LegendTop, LegendBottom or LegendNone; empty is the host's

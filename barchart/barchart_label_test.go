@@ -221,3 +221,14 @@ func TestHorizontalAxisLabelsShownWhenBarsPushedAfterConstruction(t *testing.T) 
 		t.Fatalf("horizontal axis label after Push: %q", view)
 	}
 }
+
+func TestNegativeVerticalValueLabelWithoutAxisUsesBottomRow(t *testing.T) {
+	m := New(6, 4, WithNoAxis(), WithMinValue(-4), WithMaxValue(0),
+		WithValueLabels(func(v float64) string { return "-3" }),
+		WithDataSet([]BarData{{Label: "a", Values: []BarValue{{Value: -3, Style: posStyle}}}}))
+	m.Draw()
+	lines := strings.Split(ansi.Strip(m.View()), "\n")
+	if got := strings.TrimSpace(lines[len(lines)-1]); got != "-3" {
+		t.Fatalf("bottom row without axis = %q, want -3:\n%s", got, ansi.Strip(m.View()))
+	}
+}

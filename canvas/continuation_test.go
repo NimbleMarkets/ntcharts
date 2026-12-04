@@ -61,6 +61,15 @@ func TestContinuationKeepsOneColumnPerCell(t *testing.T) {
 	if got := view(c); got != "   " || ansi.StringWidth(got) != 3 {
 		t.Errorf("ShiftRight cutting wide rune: %q", got)
 	}
+	c = New(3, 1)
+	set(&c, '界', Continuation, 'a')
+	c.ShiftLeft()
+	if got := view(c); got != " a " || ansi.StringWidth(got) != 3 {
+		t.Errorf("ShiftLeft cutting wide rune: %q", got)
+	}
+	if got := c.Cell(Point{X: 0, Y: 0}).Rune; got == Continuation {
+		t.Errorf("ShiftLeft left an orphan Continuation rune in column 0")
+	}
 
 	// SetTextWithStyle overwriting the second half of a wide glyph clears it,
 	// and a multi-rune sequence whose first rune is narrower blanks all its columns.

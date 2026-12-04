@@ -425,3 +425,56 @@ func TestComboTickLabelsAndNiceTicksResize(t *testing.T) {
 }
 
 func ptrFloat(v float64) *float64 { return &v }
+
+func TestCategoricalNiceTicksResize(t *testing.T) {
+	for _, typ := range []ChartType{ChartTypeLine, ChartTypeScatter} {
+		s := Spec{
+			Type: typ, Width: 50, Height: 18,
+			XAxis:   XAxis{Type: XAxisCategory, Labels: []string{"Q1", "Q2", "Q3"}},
+			YAxis:   YAxis{Min: ptrFloat(11)},
+			Y2Axis:  &YAxis{},
+			Options: Options{NiceTicks: true},
+			Data: Data{Series: []Series{
+				{Name: "a", Values: []DataPoint{{X: "Q1", Y: 11}, {X: "Q2", Y: 50}, {X: "Q3", Y: 83}}},
+				{Name: "b", YAxis: YAxisRight, Values: []DataPoint{{X: "Q1", Y: 11}, {X: "Q2", Y: 18}, {X: "Q3", Y: 22}}},
+			}},
+		}
+		built, err := Build(s)
+		if err != nil {
+			t.Fatalf("%s: %v", typ, err)
+		}
+		cm := built.(*CategoricalModel)
+		if cm.ViewMinY() != 10 || cm.ViewMaxY() != 90 {
+			t.Fatalf("%s initial Y range = %v..%v, want 10..90", typ, cm.ViewMinY(), cm.ViewMaxY())
+		}
+		cm.Resize(50, 1) // undersized: must preserve raw bounds for later recovery
+		cm.Resize(50, 6)
+		if cm.ViewMinY() != 0 || cm.ViewMaxY() != 100 {
+			t.Fatalf("%s compact Y range = %v..%v, want 0..100\n%s", typ, cm.ViewMinY(), cm.ViewMaxY(), ansi.Strip(cm.View()))
+		}
+		for _, l := range yAxisLabels(ansi.Strip(cm.View())) {
+			if v, err := strconv.ParseFloat(l, 64); err != nil || math.Mod(v, 50) != 0 {
+				t.Fatalf("%s compact Y label %q is not a multiple of 50: %q", typ, l, yAxisLabels(ansi.Strip(cm.View())))
+			}
+		}
+		cm.Resize(50, 18)
+		if cm.ViewMinY() != 10 || cm.ViewMaxY() != 90 {
+			t.Fatalf("%s grown Y range = %v..%v, want 10..90", typ, cm.ViewMinY(), cm.ViewMaxY())
+		}
+	}
+}
+
+func TestNiceTicksCheckGraphSizeAfterWidening(t *testing.T) {
+	for _, typ := range []ChartType{ChartTypeLine, ChartTypeScatter} {
+		// 0..93 labels "0" and "50" (2 cols), leaving 1 plot col in width 4,
+		// but NiceRange widens it to 0..100 ("100" takes 3 cols, leaving 0 plot cols).
+		s := Spec{
+			Type: typ, Width: 4, Height: 6,
+			Options: Options{NiceTicks: true},
+			Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 0.0, Y: 0}, {X: 1.0, Y: 93}}}}},
+		}
+		if _, err := Build(s); err == nil {
+			t.Fatalf("%s: expected error when post-nice Y labels leave 0 plot columns", typ)
+		}
+	}
+}

@@ -455,6 +455,12 @@ func niceTimeY(s Spec, m *timeserieslinechart.Model, logY bool) {
 	m.SetViewYRange(lo, hi)
 }
 
+// rawYRanges holds the un-widened left and right Y bounds of a chart before
+// Options.NiceTicks widens them for a particular plot height.
+type rawYRanges struct {
+	min, max, min2, max2 float64
+}
+
 // buildLine joins each series' points in input order on a base linechart.
 // Numeric X comes from the point, shared X data, or the point's index.
 // Linear ranges retain the native defaults (0..1), expanded around the data;
@@ -464,13 +470,21 @@ func niceTimeY(s Spec, m *timeserieslinechart.Model, logY bool) {
 // A right-hand series (`YAxis == YAxisRight`) is resolved against `Y2Axis`
 // with the same rules and drawn through `Y2ToY`.
 func buildLine(s Spec) (*linechart.Model, error) {
+	m, _, err := buildLineWithRaw(s)
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func buildLineWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 	logX, logY := s.XAxis.Scale == ScaleLog, s.YAxis.Scale == ScaleLog
 	minX, maxX, minY, maxY := 0.0, 1.0, 0.0, 1.0
 	var err error
 	if logY {
 		lo, hi, ok, e := logYBounds(leftAxis(s))
 		if e != nil {
-			return nil, e
+			return linechart.Model{}, rawYRanges{}, e
 		}
 		minY, maxY, err = resolveLogYRange(leftAxis(s), lo, hi, ok)
 	} else if s.YAxis.Min != nil || s.YAxis.Max != nil {
@@ -479,7 +493,7 @@ func buildLine(s Spec) (*linechart.Model, error) {
 		minY, maxY = math.Min(minY, lo), math.Max(maxY, hi)
 	}
 	if err != nil {
-		return nil, err
+		return linechart.Model{}, rawYRanges{}, err
 	}
 	var y2 *linechart.Axis
 	if s.Y2Axis != nil {
@@ -488,7 +502,7 @@ func buildLine(s Spec) (*linechart.Model, error) {
 		if a.axis.Scale == ScaleLog {
 			lo, hi, ok, e := logYBounds(a)
 			if e != nil {
-				return nil, e
+				return linechart.Model{}, rawYRanges{}, e
 			}
 			minY2, maxY2, err = resolveLogYRange(a, lo, hi, ok)
 		} else if a.axis.Min != nil || a.axis.Max != nil {
@@ -497,7 +511,7 @@ func buildLine(s Spec) (*linechart.Model, error) {
 			minY2, maxY2 = math.Min(minY2, lo), math.Max(maxY2, hi)
 		}
 		if err != nil {
-			return nil, err
+			return linechart.Model{}, rawYRanges{}, err
 		}
 		axis := newY2Axis(s, a, minY2, maxY2)
 		y2 = &axis
@@ -505,7 +519,7 @@ func buildLine(s Spec) (*linechart.Model, error) {
 	if logX {
 		lo, hi, ok, e := logXBounds(s)
 		if e != nil {
-			return nil, e
+			return linechart.Model{}, rawYRanges{}, e
 		}
 		if !ok {
 			lo, hi = 1, 10
@@ -538,11 +552,15 @@ func buildLine(s Spec) (*linechart.Model, error) {
 	if s.Options.NiceTicks {
 		opts = append(opts, linechart.WithNiceTicks(!logX, true))
 	}
-	m := linechart.New(s.Width, s.Height, minX, maxX, minY, maxY, opts...)
-	if err := checkGraphSize(m); err != nil {
-		return nil, err
+	raw := rawYRanges{min: minY, max: maxY}
+	if y2 != nil {
+		raw.min2, raw.max2 = y2.Min, y2.Max
 	}
+	m := linechart.New(s.Width, s.Height, minX, maxX, minY, maxY, opts...)
 	minY, maxY = niceYRange(s, &m, logY, minY, maxY)
+	if err := checkGraphSize(m); err != nil {
+		return linechart.Model{}, rawYRanges{}, err
+	}
 	m.DrawXYAxisAndLabel()
 	if s.Options.ZeroLine && !logY && minY < 0 && maxY > 0 {
 		drawZeroLine(&m, minX, maxX)
@@ -563,7 +581,7 @@ func buildLine(s Spec) (*linechart.Model, error) {
 			m.DrawBrailleLineWithStyle(from, to, style)
 		}
 	}
-	return &m, nil
+	return m, raw, nil
 }
 
 // buildScatter renders points onto a base linechart canvas. ntcharts has no
@@ -574,6 +592,14 @@ func buildLine(s Spec) (*linechart.Model, error) {
 // exceed the resulting max. A right-hand series (`YAxis == YAxisRight`) is
 // resolved against `Y2Axis` with the same rules and drawn through `Y2ToY`.
 func buildScatter(s Spec) (any, error) {
+	m, _, err := buildScatterWithRaw(s)
+	if err != nil {
+		return nil, err
+	}
+	return &m, nil
+}
+
+func buildScatterWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 	logX, logY := s.XAxis.Scale == ScaleLog, s.YAxis.Scale == ScaleLog
 	logY2 := s.Y2Axis != nil && s.Y2Axis.Scale == ScaleLog
 	type styledPoint struct {
@@ -596,10 +622,10 @@ func buildScatter(s Spec) (any, error) {
 		for j, p := range ser.Values {
 			x := resolveXFloat(s, p, j)
 			if logX && !logOK(x) {
-				return nil, logValueError("x_axis", fmt.Sprintf("series %q point %d has x", ser.Name, j), x)
+				return linechart.Model{}, rawYRanges{}, logValueError("x_axis", fmt.Sprintf("series %q point %d has x", ser.Name, j), x)
 			}
 			if logAxis && !logOK(p.Y) {
-				return nil, logValueError(axisName, fmt.Sprintf("series %q point %d has y", ser.Name, j), p.Y)
+				return linechart.Model{}, rawYRanges{}, logValueError(axisName, fmt.Sprintf("series %q point %d has y", ser.Name, j), p.Y)
 			}
 			pts = append(pts, styledPoint{x: x, y: p.Y, right: right, style: st, symbol: seriesSymbol(ser)})
 			minX, maxX = math.Min(minX, x), math.Max(maxX, x)
@@ -611,7 +637,7 @@ func buildScatter(s Spec) (any, error) {
 		}
 	}
 	if len(pts) == 0 {
-		return nil, fmt.Errorf("spec: scatter requires at least one data point")
+		return linechart.Model{}, rawYRanges{}, fmt.Errorf("spec: scatter requires at least one data point")
 	}
 	okY := !math.IsInf(minY, 1)
 	if !okY { // no left-hand points
@@ -624,7 +650,7 @@ func buildScatter(s Spec) (any, error) {
 		minY, maxY, err = resolvePinnedYRange(leftAxis(s), minY, maxY)
 	}
 	if err != nil {
-		return nil, err
+		return linechart.Model{}, rawYRanges{}, err
 	}
 	var y2 *linechart.Axis
 	if s.Y2Axis != nil {
@@ -640,7 +666,7 @@ func buildScatter(s Spec) (any, error) {
 			minY2, maxY2, e = resolvePinnedYRange(a, minY2, maxY2)
 		}
 		if e != nil {
-			return nil, e
+			return linechart.Model{}, rawYRanges{}, e
 		}
 		axis := newY2Axis(s, a, minY2, maxY2)
 		y2 = &axis
@@ -669,11 +695,15 @@ func buildScatter(s Spec) (any, error) {
 	if s.Options.NiceTicks {
 		opts = append(opts, linechart.WithNiceTicks(!logX, true))
 	}
-	m := linechart.New(s.Width, s.Height, minX, maxX, minY, maxY, opts...)
-	if err := checkGraphSize(m); err != nil {
-		return nil, err
+	raw := rawYRanges{min: minY, max: maxY}
+	if y2 != nil {
+		raw.min2, raw.max2 = y2.Min, y2.Max
 	}
+	m := linechart.New(s.Width, s.Height, minX, maxX, minY, maxY, opts...)
 	minY, maxY = niceYRange(s, &m, logY, minY, maxY)
+	if err := checkGraphSize(m); err != nil {
+		return linechart.Model{}, rawYRanges{}, err
+	}
 	m.DrawXYAxisAndLabel()
 	if s.Options.ZeroLine && !logY && minY < 0 && maxY > 0 {
 		drawZeroLine(&m, minX, maxX)
@@ -685,7 +715,7 @@ func buildScatter(s Spec) (any, error) {
 		}
 		m.DrawRuneWithStyle(canvas.Float64Point{X: p.x, Y: y}, p.symbol, p.style)
 	}
-	return &m, nil
+	return m, raw, nil
 }
 
 // buildTimeSeries constructs a *timeserieslinechart.Model from s.

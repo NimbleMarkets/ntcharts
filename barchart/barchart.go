@@ -630,7 +630,11 @@ func (m *Model) drawValues() {
 		var y int
 		if negative {
 			y = m.origin.Y + m.axisOffset() + int(math.Ceil(math.Min(negLen, float64(m.negCells))))
-			if y >= m.Canvas.Height()-1 {
+			maxY := m.Canvas.Height()
+			if m.showAxis {
+				maxY--
+			}
+			if y >= maxY {
 				continue
 			}
 		} else {
