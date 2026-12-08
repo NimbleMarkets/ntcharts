@@ -330,4 +330,36 @@ func TestStackedSegmentsLeaveNoGap(t *testing.T) {
 			}
 		}
 	}
+
+	// Zero-valued segments between nonzero segments are skipped in one pass:
+	// a's partial end cell blends with c's color, not b's, and a large sparse
+	// stack draws linearly without quadratic scanning.
+	bc := New(10, 10, WithMaxValue(10))
+	bc.Push(BarData{Label: "A", Values: []BarValue{
+		{Value: 1.5, Style: a},
+		{Value: 0, Style: b},
+		{Value: 0, Style: b},
+		{Value: 1.7, Style: c},
+	}})
+	bc.Draw()
+	foundBlend := false
+	for y := 0; y < bc.Canvas.Height(); y++ {
+		cell := bc.Canvas.Cell(canvas.Point{X: 0, Y: y})
+		if runes.IsLowerBlockElement(cell.Rune) && cell.Rune != runes.FullBlock && cell.Style.GetForeground() == a.GetForeground() {
+			foundBlend = true
+			if cell.Style.GetBackground() != c.GetForeground() {
+				t.Fatalf("segment a background = %v, want next nonzero segment c (%v)", cell.Style.GetBackground(), c.GetForeground())
+			}
+		}
+	}
+	if !foundBlend {
+		t.Fatal("did not find partial boundary cell for segment a")
+	}
+
+	zeros := make([]BarValue, 4000)
+	for i := range zeros {
+		zeros[i] = BarValue{Style: a}
+	}
+	sparse := New(10, 10, WithDataSet([]BarData{{Label: "Z", Values: zeros}}))
+	sparse.Draw()
 }

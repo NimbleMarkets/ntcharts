@@ -98,6 +98,7 @@ func TestLabelsKeepLaterLabelsInTheirColumns(t *testing.T) {
 		{"zero-width joiner", "a\u200db", "ab B "},
 		{"emoji sequence left blank", "\u2764\ufe0f", "   B "},
 		{"keycap sequence left blank", "1\ufe0f\u20e3", "   B "},
+		{"ansi-colored label", "\x1b[31mA\x1b[0m", "A  B "},
 	} {
 		row := labelRow(5, tc.first, "B")
 		if w := ansi.StringWidth(row); w != 5 {

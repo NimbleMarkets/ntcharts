@@ -329,7 +329,7 @@ func (a niceAxis) ticks() []tick {
 // on a multiple stays. A range too large to widen, or with no usable
 // stride, is returned as it is.
 func NiceRange(min, max float64, size, step int) (float64, float64) {
-	if !(max > min) || size <= 0 || step <= 0 {
+	if !(max > min) || size <= 0 || step <= 0 || size < 2*step {
 		return min, max
 	}
 	origMin, origMax := min, max

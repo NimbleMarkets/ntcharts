@@ -598,24 +598,29 @@ func (m *Model) drawValues() {
 		if tw == 0 {
 			continue
 		}
-		negative := total < 0 || (total == 0 && posLen == 0 && m.posCells == 0 && m.negCells > 0)
 		if m.horizontal {
 			y := i
-			var x int
-			if negative {
-				x = m.origin.X - 1 - int(math.Ceil(math.Min(negLen, float64(m.negCells)))) - tw
+			negX := func() (int, bool) {
+				x := m.origin.X - 1 - int(math.Ceil(math.Min(negLen, float64(m.negCells)))) - tw
 				minX := 0
 				if m.showAxis && m.labelWidth > 0 {
 					minX = m.labelWidth + 1
 				}
-				if x < minX {
-					continue
-				}
+				return x, x >= minX
+			}
+			var x int
+			var ok bool
+			if total < 0 {
+				x, ok = negX()
 			} else {
 				x = m.origin.X + m.axisOffset() + int(math.Ceil(math.Min(posLen, float64(m.posCells)))) + 1
-				if x+tw > m.Canvas.Width() {
-					continue
+				ok = x+tw <= m.Canvas.Width()
+				if !ok && total == 0 && posLen == 0 && m.negCells > 0 {
+					x, ok = negX()
 				}
+			}
+			if !ok {
+				continue
 			}
 			m.Canvas.SetTextWithStyle(canvas.Point{X: x, Y: y}, text, m.LabelStyle)
 			continue
@@ -627,21 +632,27 @@ func (m *Model) drawValues() {
 			continue
 		}
 		x := max(0, min(i+(m.barWidth-tw)/2, m.Canvas.Width()-tw))
-		var y int
-		if negative {
-			y = m.origin.Y + m.axisOffset() + int(math.Ceil(math.Min(negLen, float64(m.negCells))))
+		negY := func() (int, bool) {
+			y := m.origin.Y + m.axisOffset() + int(math.Ceil(math.Min(negLen, float64(m.negCells))))
 			maxY := m.Canvas.Height()
 			if m.showAxis {
 				maxY--
 			}
-			if y >= maxY {
-				continue
-			}
+			return y, y < maxY
+		}
+		var y int
+		var ok bool
+		if total < 0 {
+			y, ok = negY()
 		} else {
 			y = m.origin.Y - 1 - int(math.Ceil(math.Min(posLen, float64(m.posCells))))
-			if y < 0 {
-				continue
+			ok = y >= 0
+			if !ok && total == 0 && posLen == 0 && m.negCells > 0 {
+				y, ok = negY()
 			}
+		}
+		if !ok {
+			continue
 		}
 		// Only a value on the same row can be run into.
 		if end, used := ends[y]; used && x <= end {
@@ -689,21 +700,16 @@ func (m *Model) drawStack(i int, idx []int, v []float64, s []BarValue, negative 
 	for _, j := range idx {
 		sum += math.Abs(v[j])
 	}
-	last := len(idx) - 1
-	for k := last; k >= 0; k-- {
+	next := -1 // index in s of the next nonzero segment beyond k
+	for k := len(idx) - 1; k >= 0; k-- {
 		j := idx[k]
 		style := s[j].Style
-		if !negative {
+		if !negative && next >= 0 {
 			// The segment's end cell is a partial block over the segment
 			// beyond it; its background takes that segment's colour, so
 			// no terminal background shows between the two. (A negative
 			// end blends with the cell under it; see drawInverseEndRune.)
-			for _, o := range idx[k+1:] {
-				if v[o] != 0 {
-					style = style.Background(s[o].Style.GetForeground())
-					break
-				}
-			}
+			style = style.Background(s[next].Style.GetForeground())
 		}
 		length := math.Min(sum, limit)
 		switch {
@@ -717,6 +723,9 @@ func (m *Model) drawStack(i int, idx []int, v []float64, s []BarValue, negative 
 			graph.DrawColumnBottomToTop(&m.Canvas, canvas.Point{X: i, Y: m.origin.Y - 1}, length, style)
 		}
 		sum -= math.Abs(v[j])
+		if v[j] != 0 {
+			next = j
+		}
 	}
 }
 

@@ -620,6 +620,8 @@ func TestNiceRange(t *testing.T) {
 		{0, math.Nextafter(10, 11), 0, 15, 10, 2},
 		{math.Nextafter(-10, -11), 0, -15, 0, 10, 2},
 		{math.Nextafter(0, -1), 10, -5, 10, 10, 2},
+		{-1, 1, -1, 1, 3, 2},
+		{0, 9.3, 0, 9.3, 3, 2},
 	} {
 		lo, hi := NiceRange(c.min, c.max, c.size, c.step)
 		if lo > c.min || hi < c.max {

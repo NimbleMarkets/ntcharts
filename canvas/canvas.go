@@ -18,6 +18,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/charmbracelet/x/ansi"
+	"github.com/charmbracelet/x/ansi/parser"
 	zone "github.com/lrstanley/bubblezone/v2"
 )
 
@@ -330,12 +331,19 @@ func (m *Model) SetTextWithStyle(p Point, text string, s lipgloss.Style) int {
 		return 0
 	}
 	x, drawn := p.X, 0
-	for text != "" {
-		cluster, w := ansi.FirstGraphemeCluster(text, ansi.GraphemeWidth)
+	pstate := parser.GroundState
+	for i := 0; i < len(text); i++ {
+		state, action := parser.Table.Transition(pstate, text[i])
+		if action != parser.PrintAction && state != parser.Utf8State {
+			pstate = state
+			continue
+		}
+		pstate = parser.GroundState
+		cluster, w := ansi.FirstGraphemeCluster(text[i:], ansi.GraphemeWidth)
 		if cluster == "" {
 			break
 		}
-		text = text[len(cluster):]
+		i += len(cluster) - 1
 		if w <= 0 {
 			continue
 		}

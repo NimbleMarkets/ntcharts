@@ -497,6 +497,30 @@ func TestZeroBarKeepsValueLabelWhenOtherBarsAreNegative(t *testing.T) {
 		if !strings.Contains(vPinned, "-5") || !strings.Contains(vPinned, "0") {
 			t.Fatalf("%s Max=0 pinned [-5, 0] lost a value label:\n%s", orient, vPinned)
 		}
+		// With Min pinned to -10 (1 positive cell allocated horizontally, while " 0" needs 2),
+		// 0 still falls back to the negative side instead of disappearing.
+		s.YAxis = YAxis{Min: ptrFloat(-10)}
+		vMinPinned := view(t, s)
+		if !strings.Contains(vMinPinned, "-5") || !strings.Contains(vMinPinned, "0") {
+			t.Fatalf("%s Min=-10 pinned [-5, 0] lost a value label:\n%s", orient, vMinPinned)
+		}
+	}
+}
+
+func TestNiceTicksShortChartDoesNotFlattenData(t *testing.T) {
+	s := Spec{
+		Type: ChartTypeScatter, Width: 32, Height: 5,
+		Options: Options{NiceTicks: true},
+		Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 0.0, Y: -1}, {X: 1.0, Y: 1}}}}},
+	}
+	rowsWithDot := 0
+	for _, line := range strings.Split(view(t, s), "\n") {
+		if strings.Contains(line, "•") {
+			rowsWithDot++
+		}
+	}
+	if rowsWithDot != 2 {
+		t.Fatalf("short nice_ticks scatter put -1 and 1 on %d row(s), want 2:\n%s", rowsWithDot, view(t, s))
 	}
 }
 

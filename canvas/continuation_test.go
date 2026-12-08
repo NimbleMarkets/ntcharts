@@ -98,4 +98,14 @@ func TestContinuationKeepsOneColumnPerCell(t *testing.T) {
 	if n := c.SetTextWithStyle(Point{X: -1, Y: 0}, "界b", defaultStyle); n != 2 || view(c) != " b  " {
 		t.Errorf("SetTextWithStyle left-clipped wide rune: n=%d, view=%q", n, view(c))
 	}
+
+	// ANSI escape sequences are skipped so cell writing matches ansi.StringWidth.
+	c = New(4, 1)
+	c.SetTextWithStyle(Point{X: 0, Y: 0}, "XXXX", defaultStyle)
+	if n := c.SetTextWithStyle(Point{X: 0, Y: 0}, "\x1b[31mA\x1b[0m", defaultStyle); n != 1 || view(c) != "AXXX" {
+		t.Errorf("SetTextWithStyle ANSI SGR overwrote adjacent cells: n=%d, view=%q", n, view(c))
+	}
+	if n := c.SetTextWithStyle(Point{X: 1, Y: 0}, "\x1b]8;;https://example.com\x07界\x1b]8;;\x07", defaultStyle); n != 2 || view(c) != "A界X" {
+		t.Errorf("SetTextWithStyle ANSI OSC overwrote adjacent cells: n=%d, view=%q", n, view(c))
+	}
 }
