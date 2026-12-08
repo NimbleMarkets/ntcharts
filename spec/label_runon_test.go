@@ -54,9 +54,15 @@ func TestBarLabelsAreStillBoundByTheirBarWhenAllAreSet(t *testing.T) {
 		t.Fatal(err)
 	}
 	row := lastLine(m.(interface{ View() string }).View())
-	// Every bar is labelled, so "10" is cut to its one-column bar, as before.
-	if strings.Contains(row, "10") {
-		t.Fatalf("a label ran into a labelled neighbour: %q", row)
+	// Every bar is labelled, so every label — the last ("30") included — is cut
+	// to its one-column bar, leaving each gap and trailing spare column blank.
+	var want strings.Builder
+	for i := 1; i <= 30; i++ {
+		want.WriteByte(strconv.Itoa(i)[0])
+		want.WriteByte(' ')
+	}
+	if row != want.String() {
+		t.Fatalf("all-labelled row\n got %q\nwant %q", row, want.String())
 	}
 }
 
@@ -67,7 +73,8 @@ func TestBarLabelsCutByWidthNotBytes(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if row := lastLine(m.(interface{ View() string }).View()); strings.ContainsRune(row, '\uFFFD') {
-		t.Fatalf("a multibyte label was cut mid-rune: %q", row)
+	row := lastLine(m.(interface{ View() string }).View())
+	if strings.ContainsRune(row, '\uFFFD') || !strings.HasPrefix(row, "1951– b") {
+		t.Fatalf("a multibyte label was not cut by display width: %q", row)
 	}
 }
