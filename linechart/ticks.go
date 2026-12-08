@@ -231,28 +231,51 @@ type niceAxis struct {
 	labelCells bool
 }
 
+// niceStride is a candidate linear tick step m * 10^exp, with m in {1, 2, 5, 25}.
+type niceStride struct {
+	m   int
+	exp int
+	val float64
+}
+
+// mul returns n * s as its exact decimal float64 where n*m fits in 53-bit
+// integer precision, so bounds and ticks like 6 * 0.1 stay 0.6 instead of
+// drifting by an ULP to 0.6000000000000001.
+func (s niceStride) mul(n float64) float64 {
+	if n == 0 {
+		return 0
+	}
+	if p := n * float64(s.m); math.Abs(p) < 9e15 {
+		v, err := strconv.ParseFloat(strconv.FormatFloat(p, 'f', 0, 64)+"e"+strconv.Itoa(s.exp), 64)
+		if err == nil || math.IsInf(v, 0) {
+			return v
+		}
+	}
+	return n * s.val
+}
+
 // niceStrides returns the candidate strides for a span, smallest first:
 // 1, 2 and 5 times a power of ten, and 25 times one (never 2.5, whose
 // labels a whole-number format would round). It returns none for a span
 // that is not a positive finite number, or one so small or so large that
 // its strides are not: such an axis is labelled at its ends.
-func niceStrides(span float64, cells int) []float64 {
+func niceStrides(span float64, cells int) []niceStride {
 	per := span / float64(cells)
 	if !(span > 0) || cells <= 0 || math.IsInf(span, 0) || !(per > 0) {
 		return nil
 	}
-	var out []float64
+	var out []niceStride
 	for k := int(math.Floor(math.Log10(per))) - 1; ; k++ {
-		decade := math.Pow(10, float64(k))
-		for _, m := range []float64{1, 2, 2.5, 5} {
-			if m == 2.5 && k < 1 {
+		decade := logValue(1, k)
+		for _, c := range []struct{ m, exp int }{{1, k}, {2, k}, {25, k - 1}, {5, k}} {
+			if c.m == 25 && k < 1 {
 				continue
 			}
-			if s := m * decade; s > 0 && !math.IsInf(s, 0) {
-				out = append(out, s)
+			if s := logValue(c.m, c.exp); s > 0 && !math.IsInf(s, 0) {
+				out = append(out, niceStride{m: c.m, exp: c.exp, val: s})
 			}
 		}
-		if decade > span {
+		if decade > span || math.IsInf(decade, 0) {
 			return out
 		}
 	}
@@ -293,13 +316,13 @@ func (a niceAxis) ticks() []tick {
 		// k+1 == k, and a loop on k would never end. Such multiples are
 		// not distinct values, so their labels repeat and the stride is
 		// passed over.
-		first := math.Ceil(a.min/stride - 1e-9)
+		first := math.Ceil(a.min/stride.val - 1e-9)
 		for i := 0; i <= a.size*100+1; i++ {
-			v := (first + float64(i)) * stride
-			if !(v <= a.max+stride*1e-9) {
+			v := stride.mul(first + float64(i))
+			if !(v <= a.max+stride.val*1e-9) {
 				break
 			}
-			if math.Abs(v) < stride*1e-9 {
+			if math.Abs(v) < stride.val*1e-9 {
 				v = 0
 			}
 			t, drawn := a.at(v)
@@ -334,25 +357,25 @@ func NiceRange(min, max float64, size, step int) (float64, float64) {
 	}
 	origMin, origMax := min, max
 	for range 4 {
-		var stride float64
+		var stride niceStride
 		for _, s := range niceStrides(max-min, size) {
-			if s/(max-min)*float64(size) >= float64(step) {
+			if s.val/(max-min)*float64(size) >= float64(step) {
 				stride = s
 				break
 			}
 		}
-		if stride == 0 {
+		if stride.val == 0 {
 			break
 		}
-		kLo := math.Floor(min/stride + 1e-9)
-		lo := kLo * stride
+		kLo := math.Floor(min/stride.val + 1e-9)
+		lo := stride.mul(kLo)
 		if lo > origMin {
-			lo = (kLo - 1) * stride
+			lo = stride.mul(kLo - 1)
 		}
-		kHi := math.Ceil(max/stride - 1e-9)
-		hi := kHi * stride
+		kHi := math.Ceil(max/stride.val - 1e-9)
+		hi := stride.mul(kHi)
 		if hi < origMax {
-			hi = (kHi + 1) * stride
+			hi = stride.mul(kHi + 1)
 		}
 		if math.IsInf(lo, 0) || math.IsInf(hi, 0) || math.IsInf(hi-lo, 0) || lo > origMin || hi < origMax {
 			break

@@ -137,11 +137,12 @@ func buildBar(s Spec) (*barchart.Model, error) {
 				Style: seriesStyle(ser, j, s.Theme),
 			})
 		}
-		// A category with no name and no value is a spacer between groups
-		// of bars. It is given no values, so it prints no value label
-		// (Options.ShowValues). The category's own name decides this, not
-		// its tick label: a zero bar under an empty tick label is a bar.
-		if label == "" && allZero(values) {
+		// Under Options.ShowValues, a category with no name and no value is a
+		// spacer between groups of bars and is given no values so it prints no
+		// value label. The category's own name decides this, not its tick
+		// label: a zero bar under an empty tick label is a bar. Without
+		// ShowValues, BarData.Values is kept unchanged.
+		if s.Options.ShowValues && label == "" && allZero(values) {
 			values = nil
 		}
 		data[i] = barchart.BarData{Label: label, Values: values}
@@ -198,20 +199,30 @@ func allZero(values []barchart.BarValue) bool {
 	return true
 }
 
-// compactValue prints a value in at most about four characters: three
-// significant figures, with k/M/G/T past a thousand.
+// compactValue prints a value rounded to three significant figures, with
+// k/M/G/T from a thousand up and without exponent notation.
 func compactValue(v float64) string {
+	if math.IsNaN(v) || math.IsInf(v, 0) {
+		return strconv.FormatFloat(v, 'g', 3, 64)
+	}
+	v, _ = strconv.ParseFloat(strconv.FormatFloat(v, 'e', 2, 64), 64)
+	if v == 0 {
+		return "0"
+	}
 	if math.Abs(v) >= 1000 {
 		s := formatSI(v, 1)
 		return strings.Replace(s, ".0", "", 1)
 	}
-	return strconv.FormatFloat(v, 'g', 3, 64)
+	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
 // valueRoom widens the value range beyond the longest bars, when it is not
 // pinned, so their value labels have a cell to print in: one row above (or
 // below) a vertical bar, the label's width beside a horizontal one.
 func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal bool, format func(float64) string) []barchart.Option {
+	if s.YAxis.Max != nil && s.YAxis.Min != nil {
+		return nil
+	}
 	var hi, lo float64
 	hasZero := false
 	textW, labelW := 0, 0
@@ -235,18 +246,24 @@ func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal boo
 		hi, lo = math.Max(hi, pos), math.Min(lo, neg)
 		textW = max(textW, ansi.StringWidth(format(total)))
 	}
-	// Cells along the value direction, and the cells a label needs past a
-	// bar end: a row, or the label's width and a gap.
+	if s.YAxis.Max != nil {
+		hi = max(0, *s.YAxis.Max)
+	}
+	if s.YAxis.Min != nil {
+		lo = math.Min(0, *s.YAxis.Min)
+	}
+	// Cells along the value direction, and the cells a label needs past an
+	// unpinned bar end: a row, or the label's width and a gap.
 	length, reserve := s.Height-2, 1
 	if horizontal {
 		length, reserve = s.Width-labelW-1, textW+1
 	}
-	sides := 0
-	if hi > 0 {
-		sides++
+	unpinnedSides := 0
+	if hi > 0 && s.YAxis.Max == nil {
+		unpinnedSides++
 	}
-	if lo < 0 {
-		sides++
+	if lo < 0 && s.YAxis.Min == nil {
+		unpinnedSides++
 	}
 	zeroCells := 0
 	if hi == 0 && lo < 0 && hasZero && s.YAxis.Max == nil {
@@ -255,19 +272,28 @@ func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal boo
 			zeroCells = ansi.StringWidth(format(0)) + 1
 		}
 	}
+	if unpinnedSides == 0 && zeroCells == 0 {
+		if s.YAxis.Max == nil && hi == 0 && lo < 0 {
+			return []barchart.Option{barchart.WithMaxValue(0)}
+		}
+		return nil
+	}
 	negExtra := 0
-	if horizontal && lo < 0 && labelW > 0 {
+	if horizontal && lo < 0 && s.YAxis.Min == nil && labelW > 0 {
 		negExtra = 1
 	}
-	// Each side loses up to one cell to a partly filled bar end.
-	room := length - sides*(reserve+1) - zeroCells - negExtra
-	if sides == 0 || room < 2 || (s.YAxis.Max != nil && s.YAxis.Min != nil) {
+	// Each unpinned side loses up to one cell to a partly filled bar end.
+	room := length - unpinnedSides*(reserve+1) - zeroCells - negExtra
+	if (hi == 0 && lo == 0) || room < 2 {
 		return nil
 	}
 	sf := float64(room) / (hi - lo) // cells per unit
 	posCells := zeroCells
 	if hi > 0 {
-		posCells = int(math.Ceil(hi*sf)) + reserve
+		posCells = int(math.Ceil(hi * sf))
+		if s.YAxis.Max == nil {
+			posCells += reserve
+		}
 	}
 	var opts []barchart.Option
 	if s.YAxis.Max == nil {

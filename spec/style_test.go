@@ -497,12 +497,17 @@ func TestZeroBarKeepsValueLabelWhenOtherBarsAreNegative(t *testing.T) {
 		if !strings.Contains(vPinned, "-5") || !strings.Contains(vPinned, "0") {
 			t.Fatalf("%s Max=0 pinned [-5, 0] lost a value label:\n%s", orient, vPinned)
 		}
-		// With Min pinned to -10 (1 positive cell allocated horizontally, while " 0" needs 2),
-		// 0 still falls back to the negative side instead of disappearing.
+		// With Min pinned to -10 (or both bounds pinned so only 1 positive cell exists),
+		// 0 still renders cleanly.
 		s.YAxis = YAxis{Min: ptrFloat(-10)}
 		vMinPinned := view(t, s)
 		if !strings.Contains(vMinPinned, "-5") || !strings.Contains(vMinPinned, "0") {
 			t.Fatalf("%s Min=-10 pinned [-5, 0] lost a value label:\n%s", orient, vMinPinned)
+		}
+		s.YAxis = YAxis{Min: ptrFloat(-10), Max: ptrFloat(0.4)}
+		vBothPinned := view(t, s)
+		if !strings.Contains(vBothPinned, "-5") || !strings.Contains(vBothPinned, "0") {
+			t.Fatalf("%s Min=-10,Max=0.4 pinned [-5, 0] lost a value label:\n%s", orient, vBothPinned)
 		}
 	}
 }
@@ -554,5 +559,93 @@ func TestSparseCategoryTicksCanStartAtFirstPlotColumn(t *testing.T) {
 	row2 := lastLine(view(t, s2))
 	if !strings.Contains(row2, "Jan") || !strings.Contains(row2, "Jun") {
 		t.Fatalf("exact-fit first tick label was truncated in %q", row2)
+	}
+}
+
+func TestNiceTicksKeepExactDecimalBoundsAndLabels(t *testing.T) {
+	s := Spec{
+		Type: ChartTypeLine, Width: 40, Height: 22,
+		YAxis:   YAxis{Min: ptrFloat(0.6), Max: ptrFloat(1.2), Format: Format{Kind: "number"}},
+		Options: Options{NiceTicks: true},
+		Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 0.0, Y: 0.6}, {X: 1.0, Y: 1.2}}}}},
+	}
+	labels := yAxisLabels(view(t, s))
+	if len(labels) < 2 || labels[0] != "1.2" || labels[len(labels)-1] != "0.6" {
+		t.Fatalf("Y labels = %q, want 1.2 down to 0.6 without float drift or over-widening", labels)
+	}
+}
+
+func TestBarCompactValuesAvoidExponentNotation(t *testing.T) {
+	for _, tc := range []struct {
+		v    float64
+		want string
+	}{
+		{999.6, "1k"},
+		{-999.6, "-1k"},
+		{999.4, "999"},
+		{999950, "1M"},
+		{0.000012345, "0.0000123"},
+		{-0.000012345, "-0.0000123"},
+		{-0.0, "0"},
+	} {
+		if got := compactValue(tc.v); got != tc.want {
+			t.Errorf("compactValue(%v) = %q, want %q", tc.v, got, tc.want)
+		}
+	}
+	s := Spec{
+		Type: ChartTypeBar, Width: 40, Height: 8,
+		XAxis:   XAxis{Labels: []string{"a", "b"}},
+		Options: Options{ShowValues: true},
+		Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: 999.6}, {Y: 0.000012345}}}}},
+	}
+	v := view(t, s)
+	if strings.ContainsAny(v, "eE") || !strings.Contains(v, "1k") || !strings.Contains(v, "0.0000123") {
+		t.Fatalf("bar values rendered in exponent form or missing:\n%s", v)
+	}
+}
+
+func TestBarValuesWithOneSidedYPin(t *testing.T) {
+	for _, orient := range []string{OrientationVertical, OrientationHorizontal} {
+		minPin := Spec{
+			Type: ChartTypeBar, Width: 40, Height: 12,
+			XAxis:   XAxis{Labels: []string{"a", "b"}},
+			YAxis:   YAxis{Min: ptrFloat(-100)},
+			Options: Options{Orientation: orient, ShowValues: true},
+			Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: 10}, {Y: 100}}}}},
+		}
+		if v := view(t, minPin); !strings.Contains(v, "100") || !strings.Contains(v, "10") {
+			t.Fatalf("%s y_axis.min=-100 lost tallest positive value label:\n%s", orient, v)
+		}
+
+		maxPin := Spec{
+			Type: ChartTypeBar, Width: 40, Height: 12,
+			XAxis:   XAxis{Labels: []string{"a", "b"}},
+			YAxis:   YAxis{Max: ptrFloat(100)},
+			Options: Options{Orientation: orient, ShowValues: true},
+			Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: -10}, {Y: -100}}}}},
+		}
+		if v := view(t, maxPin); !strings.Contains(v, "-100") || !strings.Contains(v, "-10") {
+			t.Fatalf("%s y_axis.max=100 lost lowest negative value label:\n%s", orient, v)
+		}
+	}
+}
+
+func TestUnnamedZeroBarPreservesValuesWithoutShowValues(t *testing.T) {
+	s := Spec{
+		Type: ChartTypeBar, Width: 24, Height: 8,
+		XAxis:   XAxis{Labels: []string{"a", "", "b"}},
+		Options: Options{Stacked: true},
+		Data: Data{Series: []Series{
+			{Name: "s1", Values: []DataPoint{{Y: 10}, {Y: 0}, {Y: 20}}},
+			{Name: "s2", Values: []DataPoint{{Y: 5}, {Y: 0}, {Y: 15}}},
+		}},
+	}
+	built, err := Build(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := built.(*barchart.Model)
+	if got := len(m.Data()[1].Values); got != 2 {
+		t.Fatalf("unnamed zero bar without show_values has %d Values, want 2", got)
 	}
 }
