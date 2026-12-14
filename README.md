@@ -11,7 +11,7 @@
 
 We supply many chart types within the glory of your terminal!  
 
-[Explore our **NTCharts Live Demos**](https://nimblemarkets.github.io/ntcharts/).  They are our [example code](./examples/README.md)  compiled to WASM and embedded in HTML using [`NimbleMarkets/go-booba`](https://github.com/NimbleMarkets/go-booba).
+[Explore our **NTCharts Live Demos**](https://nimblemarkets.github.io/ntcharts/).  They are our [example code](./examples/README.md)  compiled to WASM and embedded in HTML using [`NimbleTerminal/booba`](https://github.com/NimbleTerminal/booba).
 
 
 | Type | Description |

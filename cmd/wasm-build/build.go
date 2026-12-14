@@ -17,7 +17,7 @@ func findTinyGo() (string, error) {
 	}
 	p, err := exec.LookPath("tinygo")
 	if err != nil {
-		return "", fmt.Errorf("tinygo not found: install TinyGo 0.42.0 or newer, set TINYGO=/path/to/tinygo, or pass -skip-tinygo")
+		return "", fmt.Errorf("tinygo not found: install TinyGo 0.45.0 or newer, set TINYGO=/path/to/tinygo, or pass -skip-tinygo")
 	}
 	return p, nil
 }
@@ -37,14 +37,12 @@ func buildCommand(d Demo, dst, goBin, tinygoBin string) (string, []string) {
 // Output: <outDir>/demos/<demo.Name>/app.wasm
 // tinygoBin may be empty when the manifest has no TinyGo demos.
 func compileAll(m *Manifest, outDir, tinygoBin string) error {
-	// wasm demos build against the bubbletea wasm fork, selected via the
-	// wasm.work workspace at the repo root (see comments in that file).
-	workFile, err := filepath.Abs("wasm.work")
+	workFile, err := filepath.Abs("go.work")
 	if err != nil {
 		return err
 	}
 	if _, err := os.Stat(workFile); err != nil {
-		return fmt.Errorf("wasm.work not found (run from the repo root): %w", err)
+		return fmt.Errorf("go.work not found (run from the repo root): %w", err)
 	}
 	demos := m.AllDemos()
 	errs := make([]error, len(demos))

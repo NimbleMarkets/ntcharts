@@ -11,8 +11,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	booba "github.com/NimbleMarkets/go-booba"
 	tslc "github.com/NimbleMarkets/ntcharts/v2/linechart/timeserieslinechart"
+	booba "nimbleterminal.dev/booba"
 )
 
 type tickMsg time.Time

@@ -54,15 +54,13 @@ for dir in cmd examples examples/shaders picture/chartpicture spec/echarts; do
 	(cd "$dir" && go mod edit -require="${MODULE}@${VERSION}")
 done
 (cd examples && go mod edit -require="${CHART_MODULE}@${VERSION}" -require="${ECHARTS_MODULE}@${VERSION}")
-for workfile in go.work wasm.work; do
-	GOWORK="$PWD/$workfile" go work edit \
-		-dropreplace="${MODULE}@${OLD_ROOT}" \
-		-dropreplace="${CHART_MODULE}@${OLD_CHART}" \
-		-dropreplace="${ECHARTS_MODULE}@${OLD_ECHARTS}" \
-		-replace="${MODULE}@${VERSION}=." \
-		-replace="${CHART_MODULE}@${VERSION}=./picture/chartpicture" \
-		-replace="${ECHARTS_MODULE}@${VERSION}=./spec/echarts"
-done
+GOWORK="$PWD/go.work" go work edit \
+	-dropreplace="${MODULE}@${OLD_ROOT}" \
+	-dropreplace="${CHART_MODULE}@${OLD_CHART}" \
+	-dropreplace="${ECHARTS_MODULE}@${OLD_ECHARTS}" \
+	-replace="${MODULE}@${VERSION}=." \
+	-replace="${CHART_MODULE}@${VERSION}=./picture/chartpicture" \
+	-replace="${ECHARTS_MODULE}@${VERSION}=./spec/echarts"
 task go-tidy
 
 if [[ -z "${SKIP_CHANGELOG:-}" ]]; then

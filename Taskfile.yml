@@ -69,13 +69,7 @@ tasks:
     desc: 'Go update dependencies in all modules'
     run: once
     cmds:
-      - go get -u ./...
-      - cd examples && go get -u ./...
-      - cd examples/shaders && go get -u ./...
-      - cd cmd && go get -u ./...
-      - cd picture/chartpicture && go get -u ./...
-      - cd spec/echarts && go get -u ./...
-      - task: go-tidy
+      - ./scripts/update.sh
 
   test:
     desc: 'Run all Go tests across modules'
@@ -432,8 +426,8 @@ tasks:
   clean-wasm-site:
     desc: 'Remove generated showcase artifacts'
     cmds:
-      - rm -rf web/_assets/booba web/_assets/ghostty-web
-      - rm -f web/_assets/wasm_exec.js web/_assets/index.html
+      - rm -rf web/_assets/booba web/_assets/ntwebterm web/_assets/ghostty-web
+      - rm -f web/_assets/wasm_exec.js web/_assets/wasm_exec_tinygo.js web/_assets/index.html
       - rm -f web/index.html
       - rm -f web/demos/*/app.wasm
       - find web/demos -name 'index.html' -delete 2>/dev/null || true

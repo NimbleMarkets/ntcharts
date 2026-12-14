@@ -18,7 +18,7 @@ MODULE=github.com/NimbleMarkets/ntcharts
 RELEASE=v2.999.0
 NEXT=v2.999.1
 mkdir -p "$REPO/scripts" "$REPO/picture/chartpicture" "$REPO/spec/echarts" "$REPO/examples/quickstart" "$REPO/examples/shaders" "$REPO/cmd"
-cp scripts/{release,check-release,tidy}.sh scripts/sortsum.go "$REPO/scripts/"
+cp scripts/{release,check-release,tidy,update}.sh scripts/sortsum.go "$REPO/scripts/"
 cp Taskfile.yml "$REPO/"
 cd "$REPO"
 export GOWORK="$REPO/go.work"
@@ -60,7 +60,6 @@ replace $MODULE/v2 $RELEASE => .
 replace $MODULE/picture/chartpicture/v2 $RELEASE => ./picture/chartpicture
 replace $MODULE/spec/echarts/v2 $RELEASE => ./spec/echarts
 EOF
-cp go.work wasm.work
 git add -A
 git commit -qm 'Initial fixture'
 

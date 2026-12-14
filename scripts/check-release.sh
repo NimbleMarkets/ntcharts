@@ -118,7 +118,7 @@ MODULE=github.com/NimbleMarkets/ntcharts
 echo "release check: core library and dependency isolation"
 go get "$MODULE/v2/...@$VERSION"
 go list -m all > "$SCRATCH/core-modules"
-if grep -Eq 'go-analyze/|go-echarts/|gogpu/|go-webgpu/|go-booba|ntcharts/(picture/chartpicture|spec/echarts|examples)' "$SCRATCH/core-modules"; then
+if grep -Eq 'go-analyze/|go-echarts/|gogpu/|go-webgpu/|go-booba|nimbleterminal\.dev/booba|ntcharts/(picture/chartpicture|spec/echarts|examples)' "$SCRATCH/core-modules"; then
 	echo 'release check: optional dependencies leaked into the core module' >&2
 	exit 1
 fi

@@ -35,7 +35,7 @@
   // Mirrors the booba reference index.html: instantiate the Go WASM runtime
   // with this demo's app.wasm, then mount a BoobaTerminal on the container.
   // installRendererHud/parseRendererFromURL are re-exported by booba from
-  // ghostty-web — the renderer HUD source lives upstream now (cycles
+  // ntwebterm — the renderer HUD source lives upstream now (cycles
   // webgpu → webgl → canvas2d, uses e.code so the macOS Option dead-key
   // transform doesn't break the hotkey).
   import {
@@ -59,7 +59,7 @@
     booba.focus();
 
     const frame = document.querySelector(".terminal-frame");
-    installRendererHud(booba.term, {
+    installRendererHud(booba.terminal, {
       parent: frame ?? undefined,
       position: "absolute",
       className: "demo-renderer-hud",

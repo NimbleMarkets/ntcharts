@@ -33,12 +33,12 @@ import (
 	"charm.land/bubbles/v2/timer"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	booba "github.com/NimbleMarkets/go-booba"
 	"github.com/NimbleMarkets/ntcharts/v2/picture"
 	"github.com/NimbleMarkets/ntcharts/v2/picture/heatpicture"
 	"github.com/aquilax/go-perlin"
 	uv "github.com/charmbracelet/ultraviolet"
 	"github.com/spf13/pflag"
+	booba "nimbleterminal.dev/booba"
 )
 
 const (

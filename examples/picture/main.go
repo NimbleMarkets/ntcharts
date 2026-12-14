@@ -20,9 +20,9 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	booba "github.com/NimbleMarkets/go-booba"
 	"github.com/NimbleMarkets/ntcharts/v2/picture"
 	"github.com/NimbleMarkets/ntcharts/v2/picture/pictureurl"
+	booba "nimbleterminal.dev/booba"
 
 	// pictureurl is decoder-agnostic, so register the formats we want to
 	// decode. The batteries-included helper covers the embedded PNG and any
@@ -426,7 +426,7 @@ func wrapToLines(s string, width, maxLines int) []string {
 func main() {
 	// booba.Run is a tea.Program substitute that dispatches to native Bubble Tea
 	// or the WASM/ghostty-web bridge depending on build target.
-	// See https://github.com/NimbleMarkets/go-booba-example.
+	// See https://github.com/NimbleTerminal/booba-example.
 	if err := booba.Run(initialModel()); err != nil {
 		fmt.Printf("Error: %v\n", err)
 		os.Exit(1)

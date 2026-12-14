@@ -34,10 +34,10 @@ func (d Demo) BlurbHTML() template.HTML { return template.HTML(d.Blurb) }
 
 // tinygoVersion is the TinyGo release the gallery is built with; keep it in
 // step with the setup-tinygo version in .github/workflows/pages.yml.
-const tinygoVersion = "0.42.0"
+const tinygoVersion = "0.45.0"
 
 // tinygoBuildFlags are the TinyGo flags used for every browser demo: speed
-// optimization, no debug info, and the Boehm collector, since TinyGo 0.42.0's
+// optimization, no debug info, and the Boehm collector, since TinyGo's
 // default collector stalls the page. They appear both in the site build and
 // in the command shown on TinyGo demo pages.
 var tinygoBuildFlags = []string{"-target=wasm", "-opt=2", "-no-debug", "-gc=boehm"}
@@ -57,7 +57,7 @@ func (d Demo) RunLabel() string {
 func (d Demo) RunCommand() string {
 	if d.TinyGo() {
 		return "git clone https://github.com/NimbleMarkets/ntcharts && cd ntcharts\n" +
-			"GOWORK=$PWD/wasm.work tinygo build " + strings.Join(tinygoBuildFlags, " ") +
+			"tinygo build " + strings.Join(tinygoBuildFlags, " ") +
 			" -o app.wasm " + d.Source
 	}
 	source := strings.TrimPrefix(d.Source, "./examples/")

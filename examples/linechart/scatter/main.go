@@ -12,7 +12,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	booba "github.com/NimbleMarkets/go-booba"
+	booba "nimbleterminal.dev/booba"
 )
 
 var randomFloat64Point canvas.Float64Point
@@ -108,7 +108,7 @@ func main() {
 	m := model{lc1, lc2}
 	// booba.Run is a tea.Program substitute that dispatches to native Bubble Tea
 	// or the WASM/ghostty-web bridge depending on build target.
-	// See https://github.com/NimbleMarkets/go-booba-example.
+	// See https://github.com/NimbleTerminal/booba-example.
 	if err := booba.Run(m); err != nil {
 		fmt.Println("Error running program:", err)
 		os.Exit(1)

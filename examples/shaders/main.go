@@ -13,7 +13,7 @@ import (
 	"path/filepath"
 	"time"
 
-	booba "github.com/NimbleMarkets/go-booba"
+	booba "nimbleterminal.dev/booba"
 )
 
 func main() {

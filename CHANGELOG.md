@@ -18,6 +18,7 @@
  * Make interactive focus and selection visible on monochrome bars using ASCII badges and distinct focus/selection colors instead of underlining or reversing solid blocks.
 
  * Add opt-in `spec.BuildInteractive` for bar, scatter and heatmap marks: keyboard inspection, click selection, highlight/clear operations, source-field events and selection-preserving resize. Existing `spec.Build` behavior is unchanged.
+ * chore(deps): Update dependencies across all six modules, including Bubble Tea v2.3.0, Bubbles v2.2.2, Lip Gloss v2.1.1, Ultraviolet, `nimbleterminal.dev/booba` v0.14.0 (migrating from `github.com/NimbleMarkets/go-booba` for examples and `booba-assets`), and wgpu v0.35.7. Retire `wasm.work` and its Bubble Tea fork replacement now that WASM support is upstream, and bump the gallery workflow to TinyGo 0.45.0.
 
 ## v2.9.0 (2026-10-28)
 

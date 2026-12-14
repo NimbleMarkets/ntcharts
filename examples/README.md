@@ -12,7 +12,7 @@ own module: `go run github.com/NimbleMarkets/ntcharts/examples/shaders/v2@latest
 
 When you run `task`, all of the examples are built into the the `bin` directory of `ntcharts`.  So run any example below like so: `./bin/ntcharts-quickstart`.
 
-These [examples are live](https://nimblemarkets.github.io/) at https://nimblemarkets.github.io/ntcharts/.  They were compiled to WASM and embedded in HTML using [`NimbleMarkets/go-booba`](https://github.com/NimbleMarkets/go-booba).
+These [examples are live](https://nimblemarkets.github.io/) at https://nimblemarkets.github.io/ntcharts/.  They were compiled to WASM and embedded in HTML using [`NimbleTerminal/booba`](https://github.com/NimbleTerminal/booba).
 
 ## GPU shader gallery
 

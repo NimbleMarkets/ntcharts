@@ -12,8 +12,8 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
-	booba "github.com/NimbleMarkets/go-booba"
 	zone "github.com/lrstanley/bubblezone/v2"
+	booba "nimbleterminal.dev/booba"
 )
 
 var defaultStyle = lipgloss.NewStyle().
@@ -140,7 +140,7 @@ func main() {
 	m := model{c1, c2, c3, canvasYCoords1, canvasYCoords2, canvas.Point{X: yAxis, Y: xAxis}, z}
 	// booba.Run is a tea.Program substitute that dispatches to native Bubble Tea
 	// or the WASM/ghostty-web bridge depending on build target.
-	// See https://github.com/NimbleMarkets/go-booba-example.
+	// See https://github.com/NimbleTerminal/booba-example.
 	if err := booba.Run(m); err != nil {
 		fmt.Println("Error running program:", err)
 		os.Exit(1)
