@@ -99,8 +99,13 @@ func newModel() model {
 func (m model) Init() tea.Cmd { return nil }
 
 func (m model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
-	if k, ok := msg.(tea.KeyMsg); ok {
-		switch k.String() {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.chart.Resize(max(20, msg.Width-2), max(6, msg.Height-3))
+		m.chart.DrawAll()
+		return m, nil
+	case tea.KeyMsg:
+		switch msg.String() {
 		case "q", "ctrl+c":
 			return m, tea.Quit
 		case "+", "=":

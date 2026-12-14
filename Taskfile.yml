@@ -213,6 +213,7 @@ tasks:
       - build-ex-quickstart
       - build-ex-shaders
       - build-ex-sparkline
+      - build-ex-spec
 
   build-ex-barchart:
     desc: 'Build barchart examples'
@@ -357,6 +358,20 @@ tasks:
     generates:
       - bin/ntcharts-sparkline
 
+  build-ex-spec:
+    desc: 'Build interactive spec styling example'
+    deps: [go-tidy]
+    cmds:
+      - go build -o bin/ntcharts-spec-styling ./examples/spec-styling
+    sources:
+      - barchart/**/*.go
+      - canvas/**/*.go
+      - examples/spec-styling/*.go
+      - linechart/**/*.go
+      - spec/**/*.go
+    generates:
+      - bin/ntcharts-spec-styling
+
   shaders:
     desc: 'Build and run the GPU shader example (pass viewer flags after --)'
     deps: [build-ex-shaders]
@@ -390,6 +405,7 @@ tasks:
       - rm -f bin/ntcharts-chartpicture bin/ntcharts-picture bin/ntcharts-picture-grid bin/ntcharts-picture-simple
       - rm -f bin/ntcharts-quickstart
       - rm -f bin/ntcharts-sparkline
+      - rm -f bin/ntcharts-spec-styling
       - rm -f bin/ntcharts-shaders
 
 ###############################################################################

@@ -74,3 +74,14 @@ func TestDollars(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowSizeResizesChart(t *testing.T) {
+	next, _ := press(newModel(), "l").Update(tea.WindowSizeMsg{Width: 110, Height: 32})
+	m := next.(model)
+	if m.chart.Width() != 108 || m.chart.Height() != 29 {
+		t.Fatalf("chart size = %dx%d, want 108x29", m.chart.Width(), m.chart.Height())
+	}
+	if !strings.Contains(view(m), "$100k") || !strings.Contains(view(m), "$10") {
+		t.Fatalf("resized log view lost labels:\n%s", view(m))
+	}
+}

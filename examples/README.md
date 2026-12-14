@@ -228,3 +228,13 @@ axis and a margin line on the right, with negative values and a missing point.
 From the repository root, run `go run ./examples/combo-categorical`; optionally
 add `-html /tmp/combo.html` to render the same spec with ECharts. See the
 [combo spec contract](../spec/README.md#categorical-barline-combo).
+
+## Spec styling gallery
+
+`ntcharts-spec-styling` ([`spec-styling`](spec-styling/main.go)) is a full-terminal
+interactive TUI showcasing `spec` styling and layout options (`show_values`,
+sparse `tick_labels`, scatter `symbol`s, `zero_line`, `nice_ticks` with live
+`Resize` refitting, wide CJK category labels, and block vs. line candlesticks).
+Use `1`–`5` (or `tab`) to switch charts, resize the terminal window (or step
+dimensions with `+`/`-`, `[`/`]`, `j`/`k`, and `f` to re-fit), and toggle
+per-chart options shown in the status bar.

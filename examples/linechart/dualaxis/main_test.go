@@ -37,3 +37,16 @@ func TestViewShowsBothAxes(t *testing.T) {
 		}
 	}
 }
+
+func TestWindowSizeResizesChart(t *testing.T) {
+	next, _ := newModel().Update(tea.WindowSizeMsg{Width: 100, Height: 30})
+	m := next.(model)
+	if m.chart.Width() != 98 || m.chart.Height() != 27 {
+		t.Fatalf("chart size = %dx%d, want 98x27", m.chart.Width(), m.chart.Height())
+	}
+	for _, label := range []string{"1.0", "0.0", "20C", "5C"} {
+		if !strings.Contains(view(m), label) {
+			t.Fatalf("resized view lacks label %q:\n%s", label, view(m))
+		}
+	}
+}
