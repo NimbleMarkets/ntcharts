@@ -32,7 +32,8 @@ func WithStyles(as lipgloss.Style, ls lipgloss.Style) Option {
 // of the bar. A value is printed whole or left out: above a vertical bar,
 // one wider than the bar and its gap, or one that would run into the value
 // before it on the same row, is left out. A bar with no values prints
-// nothing.
+// nothing. Auto-scaling sizes the longest bar to the full plot, so widen the
+// range with WithMaxValue or WithMinValue to leave room past its end.
 func WithValueLabels(f func(float64) string) Option {
 	return func(m *Model) {
 		m.valueLabel = f
