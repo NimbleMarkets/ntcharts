@@ -209,9 +209,21 @@ func compactValue(v float64) string {
 	if v == 0 {
 		return "0"
 	}
-	if math.Abs(v) >= 1000 {
-		s := formatSI(v, 1)
-		return strings.Replace(s, ".0", "", 1)
+	abs := math.Abs(v)
+	for _, s := range siSuffixes {
+		if abs >= s.factor {
+			prec := 0
+			if abs < 10*s.factor {
+				prec = 2
+			} else if abs < 100*s.factor {
+				prec = 1
+			}
+			num := strconv.FormatFloat(v/s.factor, 'f', prec, 64)
+			if prec > 0 {
+				num = strings.TrimRight(strings.TrimRight(num, "0"), ".")
+			}
+			return num + s.suffix
+		}
 	}
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }
@@ -449,30 +461,27 @@ func newY2Axis(s Spec, a yAxisRef, min, max float64) linechart.Axis {
 }
 
 // niceYRange widens linear Y ranges of a line or scatter model to whole ticks
-// under Options.NiceTicks (see linechart.NiceRange) and returns the left Y
-// range; otherwise, or on a log left axis, min and max are returned unchanged.
+// under Options.NiceTicks (see linechart.Model.SetNiceYRange) and returns the
+// left Y range; otherwise, or on a log left axis, min and max are returned
+// unchanged. The un-widened bounds are retained on the model so Resize refits
+// them to the new plot height.
 func niceYRange(s Spec, m *linechart.Model, logY bool, min, max float64) (float64, float64) {
 	if !s.Options.NiceTicks {
 		return min, max
 	}
 	if !logY {
-		lo, hi := linechart.NiceRange(min, max, m.GraphHeight(), m.YStep())
-		if lo != min || hi != max {
-			m.SetYRange(lo, hi)
-			m.SetViewYRange(lo, hi)
-			min, max = lo, hi
-		}
+		m.SetNiceYRange(min, max)
+		min, max = m.MinY(), m.MaxY()
 	}
 	niceY2Range(m)
 	return min, max
 }
 
 // niceY2Range widens a linear right Y axis to whole ticks, as niceYRange
-// does the left one.
+// does the left one, retaining its raw bounds for Resize.
 func niceY2Range(m *linechart.Model) {
 	if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog {
-		a.Min, a.Max = linechart.NiceRange(a.Min, a.Max, m.GraphHeight(), m.YStep())
-		m.SetY2Axis(a)
+		m.SetNiceY2Range(a.Min, a.Max)
 	}
 }
 
@@ -484,15 +493,12 @@ func niceTimeY(s Spec, m *timeserieslinechart.Model, logY bool) {
 	m.SetNiceTicks(false, true)
 	if logY {
 		if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog {
-			a.Min, a.Max = linechart.NiceRange(a.Min, a.Max, m.GraphHeight(), m.YStep())
-			m.SetY2Axis(a)
+			m.SetNiceY2Range(a.Min, a.Max)
 		}
 		return
 	}
-	niceY2Range(&m.Model) // before SetYRange, which rescales the data
-	lo, hi := linechart.NiceRange(m.MinY(), m.MaxY(), m.GraphHeight(), m.YStep())
-	m.SetYRange(lo, hi)
-	m.SetViewYRange(lo, hi)
+	niceY2Range(&m.Model) // before SetNiceYRange, which rescales the data
+	m.SetNiceYRange(m.MinY(), m.MaxY())
 }
 
 // rawYRanges holds the un-widened left and right Y bounds of a chart before
@@ -1288,16 +1294,25 @@ func seriesSymbol(ser Series) rune {
 }
 
 // drawZeroLine draws a dashed line at Y = 0 across the plot, beneath the
-// data: on every column from that of minX to that of maxX, at the row of
-// zero, so the line is whole whatever the scale of the X axis.
+// data: on every column from that of minX to that of maxX, on the Y-axis tick
+// row of zero (clamped above the X axis), so the line aligns with a 0 tick
+// label and stays whole whatever the scale of the X axis.
 func drawZeroLine(m *linechart.Model, minX, maxX float64) {
 	from, ok := m.PointCell(canvas.Float64Point{X: minX, Y: 0})
 	to, ok2 := m.PointCell(canvas.Float64Point{X: maxX, Y: 0})
-	if !ok || !ok2 {
+	h := m.GraphHeight()
+	minY, maxY := m.ViewMinY(), m.ViewMaxY()
+	if !ok || !ok2 || h < 1 || !(maxY > minY) {
 		return
 	}
+	pos := int(math.Round((0 - minY) / (maxY - minY) * float64(h)))
+	y := m.Origin().Y - pos
+	if m.XStep() > 0 {
+		y = min(y, m.Origin().Y-1)
+	}
+	y = max(0, min(y, m.Height()-1))
 	for col := from.X; col <= to.X; col++ {
-		m.Canvas.SetCell(canvas.Point{X: col, Y: from.Y}, canvas.NewCellWithStyle('┄', m.AxisStyle))
+		m.Canvas.SetCell(canvas.Point{X: col, Y: y}, canvas.NewCellWithStyle('┄', m.AxisStyle))
 	}
 }
 

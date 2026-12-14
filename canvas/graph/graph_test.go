@@ -71,6 +71,22 @@ func TestDrawColumnTopToBottomStackedBoundary(t *testing.T) {
 	expectCell(t, &m, canvas.Point{X: 0, Y: 2}, runes.FullBlock, red.GetForeground(), nil, false)
 }
 
+func TestDrawColumnBottomToTopAndRowLeftToRightOverlapBoundary(t *testing.T) {
+	col := canvas.New(1, 5)
+	DrawColumnBottomToTop(&col, canvas.Point{X: 0, Y: 4}, 3, red)
+	DrawColumnBottomToTop(&col, canvas.Point{X: 0, Y: 4}, 1.5, blue)
+	expectCell(t, &col, canvas.Point{X: 0, Y: 4}, runes.FullBlock, blue.GetForeground(), nil, false)
+	expectCell(t, &col, canvas.Point{X: 0, Y: 3}, runes.LowerBlockFour, blue.GetForeground(), red.GetForeground(), false)
+	expectCell(t, &col, canvas.Point{X: 0, Y: 2}, runes.FullBlock, red.GetForeground(), nil, false)
+
+	row := canvas.New(5, 1)
+	DrawRowLeftToRight(&row, canvas.Point{X: 0, Y: 0}, 3, red)
+	DrawRowLeftToRight(&row, canvas.Point{X: 0, Y: 0}, 1.5, blue)
+	expectCell(t, &row, canvas.Point{X: 0, Y: 0}, runes.FullBlock, blue.GetForeground(), nil, false)
+	expectCell(t, &row, canvas.Point{X: 1, Y: 0}, runes.LeftBlockFour, blue.GetForeground(), red.GetForeground(), false)
+	expectCell(t, &row, canvas.Point{X: 2, Y: 0}, runes.FullBlock, red.GetForeground(), nil, false)
+}
+
 func TestDrawRowRightToLeft(t *testing.T) {
 	m := canvas.New(5, 1)
 	DrawRowRightToLeft(&m, canvas.Point{X: 4, Y: 0}, 2.25, red)

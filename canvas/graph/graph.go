@@ -565,9 +565,9 @@ func DrawColumnRune(m *canvas.Model, p canvas.Point, r rune, s lipgloss.Style) {
 	if runes.IsLowerBlockElement(c.Rune) {
 		if (r == runes.FullBlock) && (c.Rune != runes.FullBlock) { // existing rune on top of new full block
 			r = c.Rune
-			rs.Background(s.GetForeground()).Foreground(c.Style.GetForeground())
+			rs = rs.Background(s.GetForeground()).Foreground(c.Style.GetForeground())
 		} else if (c.Rune == runes.FullBlock) && r != runes.FullBlock { // new rune on top of existing full block
-			rs.Background(c.Style.GetForeground()).Foreground(s.GetForeground())
+			rs = rs.Background(c.Style.GetForeground()).Foreground(s.GetForeground())
 		}
 	}
 	m.SetCell(p, canvas.NewCellWithStyle(r, rs))
@@ -679,9 +679,9 @@ func DrawRowRune(m *canvas.Model, p canvas.Point, r rune, s lipgloss.Style) {
 	if runes.IsLeftBlockElement(c.Rune) {
 		if (r == runes.FullBlock) && (c.Rune != runes.FullBlock) { // existing rune on top of new full block
 			r = c.Rune
-			rs.Background(s.GetForeground()).Foreground(c.Style.GetForeground())
+			rs = rs.Background(s.GetForeground()).Foreground(c.Style.GetForeground())
 		} else if (c.Rune == runes.FullBlock) && r != runes.FullBlock { // new rune on top of existing full block
-			rs.Background(c.Style.GetForeground()).Foreground(s.GetForeground())
+			rs = rs.Background(c.Style.GetForeground()).Foreground(s.GetForeground())
 		}
 	}
 	m.SetCell(p, canvas.NewCellWithStyle(r, rs))

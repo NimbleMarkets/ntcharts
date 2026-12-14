@@ -635,3 +635,62 @@ func TestNiceRange(t *testing.T) {
 		}
 	}
 }
+
+func TestNiceRangeWithFormatMatchesAxisStride(t *testing.T) {
+	whole := DefaultLabelFormatter()
+	tenths := func(_ int, v float64) string { return fmt.Sprintf("%.1f", v) }
+	for _, tc := range []struct {
+		name             string
+		min, max         float64
+		size, step       int
+		format           LabelFormatter
+		wantMin, wantMax float64
+	}{
+		{"whole numbers 0.6..2.9", 0.6, 2.9, 20, 2, whole, 0, 3},
+		{"whole numbers 0.6..2.3", 0.6, 2.3, 20, 2, whole, 0, 3},
+		{"whole numbers sub-unit 0.1..0.4", 0.1, 0.4, 20, 2, whole, 0, 1},
+		{"tenths ratchet 0.55..1.45", 0.55, 1.45, 10, 2, tenths, 0, 2},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			lo, hi := NiceRangeWithFormat(tc.min, tc.max, tc.size, tc.step, tc.format)
+			if lo != tc.wantMin || hi != tc.wantMax {
+				t.Fatalf("NiceRangeWithFormat(%v, %v, %d, %d) = %v, %v; want %v, %v",
+					tc.min, tc.max, tc.size, tc.step, lo, hi, tc.wantMin, tc.wantMax)
+			}
+			ticks := niceAxis{min: lo, max: hi, size: tc.size, last: tc.size, step: tc.step, format: tc.format}.ticks()
+			if len(ticks) < 2 || ticks[0].pos != 0 || ticks[len(ticks)-1].pos != tc.size {
+				t.Fatalf("axis ticks on %v..%v = %+v, want both ends labelled at 0 and %d", lo, hi, ticks, tc.size)
+			}
+		})
+	}
+}
+
+func TestSetNiceYRangeRefitsOnResize(t *testing.T) {
+	m := New(50, 6, 0, 10, 11, 83,
+		WithNiceTicks(false, true),
+		WithY2Axis(Axis{Min: 11, Max: 22}),
+	)
+	m.SetNiceYRange(11, 83)
+	m.SetNiceY2Range(11, 22)
+	if m.ViewMinY() != 0 || m.ViewMaxY() != 100 {
+		t.Fatalf("height-6 Y range = %v..%v, want 0..100", m.ViewMinY(), m.ViewMaxY())
+	}
+	if a, _ := m.Y2Axis(); a.Min != 10 || a.Max != 30 {
+		t.Fatalf("height-6 Y2 range = %v..%v, want 10..30", a.Min, a.Max)
+	}
+	m.Resize(50, 1) // undersized: retains raw bounds
+	m.Resize(50, 18)
+	if m.ViewMinY() != 10 || m.ViewMaxY() != 90 {
+		t.Fatalf("height-18 Y range = %v..%v, want 10..90", m.ViewMinY(), m.ViewMaxY())
+	}
+	if a, _ := m.Y2Axis(); a.Min != 10 || a.Max != 22 {
+		t.Fatalf("height-18 Y2 range = %v..%v, want 10..22", a.Min, a.Max)
+	}
+	// Explicit SetYRange clears the retained raw nice bounds.
+	m.SetYRange(15, 75)
+	m.SetViewYRange(15, 75)
+	m.Resize(50, 6)
+	if m.ViewMinY() != 15 || m.ViewMaxY() != 75 {
+		t.Fatalf("SetYRange did not clear nice resize bounds: got %v..%v, want 15..75", m.ViewMinY(), m.ViewMaxY())
+	}
+}

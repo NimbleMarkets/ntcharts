@@ -150,7 +150,7 @@ both:
 | `Options.ShowValues` (bar) | honoured — each bar's total is printed past its end, formatted by `YAxis.Format` (or compactly, e.g. `1.8k`, when that is unset); an unpinned range is widened to make room; a value that does not fit is left out | **ignored** |
 | `Series.Symbol` (scatter, categorical scatter) | honoured — one single-width rune, default `•`; anything else fails `Validate` | **ignored** |
 | `Options.ZeroLine` (line, scatter, categorical line/scatter) | honoured — a dashed line at Y = 0 when the linear Y range crosses zero | **ignored** |
-| `Options.NiceTicks` (line, scatter, timeseries, ohlc, combo, categorical line/scatter) | honoured — linear value axes are labelled at round values and the Y range is widened to whole ticks, pinned bounds included; log, time and category axes keep their own labels | **ignored** — ECharts picks its own round ticks |
+| `Options.NiceTicks` (line, scatter, timeseries, ohlc, combo, categorical line/scatter) | honoured — linear value axes are labelled at round values and the Y range is widened to whole ticks, pinned bounds included, refitting on `Resize` (native `*linechart.Model` and single-pane OHLC still require rebuilding or redrawing marks on resize); log, time and category axes keep their own labels | **ignored** — ECharts picks its own round ticks |
 | `Options.LegendPosition` | validated only (`top`, `bottom`, `none`) — `Build` draws no legend; the value is for a host that frames the chart | **ignored** |
 | `Options.CandleStyle` (ohlc) | honoured — `""` or `CandleStyleLine` renders box-drawing line runes, `CandleStyleBlock` renders solid block bodies; unknown values error | **ignored** — terminal-only; ECharts renders native candlesticks |
 | `Series.OHLC` count vs. chart width (ohlc) | candles render at time-scaled X positions across the full graph width with an automatically chosen, density-based body width (odd, capped at 7); dense series overdraw rather than dropping points | ordered category slots; ECharts chooses candle widths |
@@ -362,8 +362,11 @@ spec/
 - **`Options.ZeroLine`** draws a dashed line at Y = 0 when the Y range
   crosses zero. **`Options.NiceTicks`** labels linear value axes at round
   values (1, 2 or 5 times a power of ten, or 25 times one) and widens the Y
-  range to start and end on one. A range with no usable round stride, such
-  as one that overflows `float64`, is labelled at its ends and left as it is.
+  range to start and end on one, retaining the un-widened Y bounds so `Resize`
+  refits the range (native `*linechart.Model` and single-pane OHLC charts still
+  require rebuilding or redrawing marks after `Resize`). A range with no usable
+  round stride, such as one that overflows `float64`, is labelled at its ends
+  and left as it is.
 - **`Series.Symbol`** is the single-width rune a scatter series draws its
   points with (default `•`), so series can be told apart without colour.
 - **`Options.LegendPosition`** (`"top"`, `"bottom"`, `"none"`) is a hint for

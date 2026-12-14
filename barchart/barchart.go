@@ -11,6 +11,7 @@ import (
 	"github.com/NimbleMarkets/ntcharts/v2/canvas"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas/buffer"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas/graph"
+	"github.com/NimbleMarkets/ntcharts/v2/canvas/runes"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
@@ -700,18 +701,35 @@ func (m *Model) drawStack(i int, idx []int, v []float64, s []BarValue, negative 
 	for _, j := range idx {
 		sum += math.Abs(v[j])
 	}
+	totalLen := math.Min(sum, limit)
+	totalEnd := int(math.Floor(totalLen))
+	totalRune := blockRune(m.horizontal, totalLen-float64(totalEnd))
+
 	next := -1 // index in s of the next nonzero segment beyond k
 	for k := len(idx) - 1; k >= 0; k-- {
 		j := idx[k]
-		style := s[j].Style
-		if !negative && next >= 0 {
-			// The segment's end cell is a partial block over the segment
-			// beyond it; its background takes that segment's colour, so
-			// no terminal background shows between the two. (A negative
-			// end blends with the cell under it; see drawInverseEndRune.)
-			style = style.Background(s[next].Style.GetForeground())
+		if v[j] == 0 {
+			continue
 		}
+		style := s[j].Style
 		length := math.Min(sum, limit)
+		var endPt canvas.Point
+		var before canvas.Cell
+		var endRune rune
+		hasTip := false
+		if !negative && next >= 0 && length > 0 && !math.IsInf(length, 0) {
+			end := int(math.Floor(length))
+			endRune = blockRune(m.horizontal, length-float64(end))
+			if endRune != runes.Null && endRune != runes.FullBlock {
+				hasTip = true
+				if m.horizontal {
+					endPt = canvas.Point{X: m.origin.X + m.axisOffset() + end, Y: i}
+				} else {
+					endPt = canvas.Point{X: i, Y: m.origin.Y - 1 - end}
+				}
+				before = m.Canvas.Cell(endPt)
+			}
+		}
 		switch {
 		case m.horizontal && negative:
 			graph.DrawRowRightToLeft(&m.Canvas, canvas.Point{X: m.origin.X - 1, Y: i}, length, style)
@@ -722,11 +740,44 @@ func (m *Model) drawStack(i int, idx []int, v []float64, s []BarValue, negative 
 		default:
 			graph.DrawColumnBottomToTop(&m.Canvas, canvas.Point{X: i, Y: m.origin.Y - 1}, length, style)
 		}
-		sum -= math.Abs(v[j])
-		if v[j] != 0 {
-			next = j
+		if hasTip {
+			end := int(math.Floor(length))
+			if end < totalEnd || (end == totalEnd && totalRune == runes.FullBlock) {
+				// The stack continues past this cell, so its remainder takes
+				// the next outer segment's colour with no terminal background.
+				m.Canvas.SetCell(endPt, canvas.NewCellWithStyle(endRune, style.Background(s[next].Style.GetForeground())))
+			} else if oldFill := blockEighths(totalRune); oldFill > 0 {
+				// Both segments end partway through the outermost cell: keep
+				// the stack's true total extent on the terminal background,
+				// using whichever segment occupies more of it (inner wins ties,
+				// matching drawInverseEndRune for negative stacks).
+				if blockEighths(endRune)*2 >= oldFill {
+					m.Canvas.SetCell(endPt, canvas.NewCellWithStyle(totalRune, style))
+				} else {
+					m.Canvas.SetCell(endPt, before)
+				}
+			}
 		}
+		sum -= math.Abs(v[j])
+		next = j
 	}
+}
+
+func blockRune(horizontal bool, frac float64) rune {
+	if horizontal {
+		return runes.LeftBlockElementFromFloat64(frac)
+	}
+	return runes.LowerBlockElementFromFloat64(frac)
+}
+
+func blockEighths(r rune) int {
+	if runes.IsLowerBlockElement(r) {
+		return 8 - int(runes.FullBlock-r)
+	}
+	if runes.IsLeftBlockElement(r) {
+		return 8 - int(r-runes.FullBlock)
+	}
+	return 0
 }
 
 // drawAxisAndLabels will draw axis and labels

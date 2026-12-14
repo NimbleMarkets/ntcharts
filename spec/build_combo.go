@@ -67,13 +67,12 @@ func (m *ComboModel) applyNiceRanges() {
 	if !m.niceTicks || m.GraphHeight() < 1 {
 		return
 	}
-	m.data.Min, m.data.Max = linechart.NiceRange(m.raw.Min, m.raw.Max, m.GraphHeight(), m.YStep())
-	m.SetYRange(m.data.Min, m.data.Max)
-	m.SetViewYRange(m.data.Min, m.data.Max)
-	a, _ := m.Y2Axis()
-	a.Min, a.Max = linechart.NiceRange(m.raw.Min2, m.raw.Max2, m.GraphHeight(), m.YStep())
-	m.SetY2Axis(a)
-	m.data.Min2, m.data.Max2 = a.Min, a.Max
+	m.SetNiceYRange(m.raw.Min, m.raw.Max)
+	m.data.Min, m.data.Max = m.MinY(), m.MaxY()
+	m.SetNiceY2Range(m.raw.Min2, m.raw.Max2)
+	if a, ok := m.Y2Axis(); ok {
+		m.data.Min2, m.data.Max2 = a.Min, a.Max
+	}
 }
 
 // Resize recomputes category slots and redraws. Windows too small for the axes

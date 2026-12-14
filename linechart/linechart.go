@@ -80,8 +80,16 @@ type Model struct {
 	MaxInterpolationPoints int   // maximum points to interpolate for lines/circles
 	y2                     *Axis // right Y axis; nil when there is none. Never written through: Model copies share it.
 
+	yRaw  rawBounds // un-widened left Y bounds set by SetNiceYRange
+	y2Raw rawBounds // un-widened right Y bounds set by SetNiceY2Range
+
 	zoneManager *zone.Manager // provides mouse functionality
 	zoneID      string
+}
+
+type rawBounds struct {
+	min, max float64
+	set      bool
 }
 
 // New returns a linechart Model initialized with given width, height,
@@ -291,12 +299,93 @@ func (m *Model) SetXStep(xStep int) {
 func (m *Model) SetNiceTicks(x, y bool) {
 	m.xNice, m.yNice = x, y
 	m.UpdateGraphSizes()
+	if m.refitNiceYRanges() {
+		m.UpdateGraphSizes()
+	}
 }
 
 // SetYStep updates the number of steps when displaying Y axis values.
 func (m *Model) SetYStep(yStep int) {
 	m.yStep = yStep
 	m.UpdateGraphSizes()
+	if m.refitNiceYRanges() {
+		m.UpdateGraphSizes()
+	}
+}
+
+// SetNiceYRange sets the un-widened left Y range and widens it to whole ticks
+// with NiceRangeWithFormat when nice Y ticks are enabled on a linear axis.
+// Resize, SetNiceTicks and SetYStep re-apply the widening from min..max;
+// SetYRange, SetYAxis and SetYScale replace or clear it.
+func (m *Model) SetNiceYRange(min, max float64) {
+	min, max = m.yScale.sanitize(min, max)
+	m.yRaw = rawBounds{min: min, max: max, set: true}
+	lo, hi := m.fitNiceY(min, max)
+	m.minY, m.maxY = lo, hi
+	m.viewMinY, m.viewMaxY = lo, hi
+	m.UpdateGraphSizes()
+}
+
+func (m *Model) fitNiceY(min, max float64) (float64, float64) {
+	if m.yNice && m.yScale != ScaleLog && m.graphHeight > 0 && m.yStep > 0 {
+		fmter := m.YLabelFormatter
+		if fmter == nil {
+			fmter = DefaultLabelFormatter()
+		}
+		return NiceRangeWithFormat(min, max, m.graphHeight, m.yStep, fmter)
+	}
+	return min, max
+}
+
+func (m *Model) fitNiceY2(min, max float64) (float64, float64) {
+	if m.y2 != nil && m.yNice && m.y2.Scale != ScaleLog && m.graphHeight > 0 && m.yStep > 0 {
+		fmter := m.y2.LabelFormatter
+		if fmter == nil {
+			fmter = DefaultLabelFormatter()
+		}
+		return NiceRangeWithFormat(min, max, m.graphHeight, m.yStep, fmter)
+	}
+	return min, max
+}
+
+func (m *Model) refitNiceYRanges() bool {
+	if m.graphHeight < 1 {
+		return false
+	}
+	changed := false
+	if m.yRaw.set {
+		unzoomed := m.viewMinY == m.minY && m.viewMaxY == m.maxY
+		lo, hi := m.fitNiceY(m.yRaw.min, m.yRaw.max)
+		if lo != m.minY || hi != m.maxY {
+			m.minY, m.maxY = lo, hi
+			changed = true
+		}
+		if unzoomed {
+			if m.viewMinY != lo || m.viewMaxY != hi {
+				m.viewMinY, m.viewMaxY = lo, hi
+				changed = true
+			}
+		} else {
+			vMin, vMax := math.Max(lo, m.viewMinY), math.Min(hi, m.viewMaxY)
+			if !(vMin < vMax) {
+				vMin, vMax = lo, hi
+			}
+			if vMin != m.viewMinY || vMax != m.viewMaxY {
+				m.viewMinY, m.viewMaxY = vMin, vMax
+				changed = true
+			}
+		}
+	}
+	if m.y2Raw.set && m.y2 != nil {
+		lo, hi := m.fitNiceY2(m.y2Raw.min, m.y2Raw.max)
+		if lo != m.y2.Min || hi != m.y2.Max {
+			a := *m.y2
+			a.Min, a.Max = lo, hi
+			m.y2 = &a
+			changed = true
+		}
+	}
+	return changed
 }
 
 // SetXRange updates the minimum and maximum expected X values.
@@ -324,6 +413,7 @@ func (m *Model) SetXRange(min, max float64) {
 // range (see Axis), so the layout is recomputed.
 func (m *Model) SetYRange(min, max float64) {
 	min, max = m.yScale.sanitize(min, max)
+	m.yRaw = rawBounds{}
 	m.minY = min
 	m.maxY = max
 	m.UpdateGraphSizes()
@@ -383,6 +473,9 @@ func (m *Model) Resize(w, h int) {
 	m.Canvas.ViewWidth = w
 	m.Canvas.ViewHeight = h
 	m.UpdateGraphSizes()
+	if m.refitNiceYRanges() {
+		m.UpdateGraphSizes()
+	}
 }
 
 // AutoAdjustRange automatically adjusts both the expected X and Y values
@@ -401,6 +494,19 @@ func (m *Model) AutoAdjustRange(f canvas.Float64Point) (b bool) {
 	// the display range (if not zoomed in)
 	b = m.autoAdjustX(f.X)
 	minY, maxY := m.minY, m.maxY
+	if m.yRaw.set {
+		if m.AutoMinY && f.Y < m.yRaw.min {
+			m.yRaw.min = f.Y
+		}
+		if m.AutoMaxY && f.Y > m.yRaw.max {
+			m.yRaw.max = f.Y
+		}
+		if (m.AutoMinY && f.Y < m.minY) || (m.AutoMaxY && f.Y > m.maxY) {
+			if m.refitNiceYRanges() {
+				b = true
+			}
+		}
+	}
 	if m.AutoMinY && (f.Y < m.minY) {
 		if m.minY == m.viewMinY {
 			m.viewMinY = f.Y

@@ -220,3 +220,30 @@ func TestSetNiceTicksRescalesTimeSeries(t *testing.T) {
 		t.Fatalf("SetNiceTicks left stale X coordinates:\n%s\n--- want ---\n%s", m.View(), want.View())
 	}
 }
+
+func TestSetNiceYRangeRefitsAndRescalesOnResize(t *testing.T) {
+	buildAt := func(h int) Model {
+		m := New(50, h,
+			WithTimeRange(day0, day0.Add(24*time.Hour)),
+			WithNiceTicks(false, true),
+		)
+		m.Push(TimePoint{Time: day0, Value: 11})
+		m.Push(TimePoint{Time: day0.Add(24 * time.Hour), Value: 83})
+		m.SetNiceYRange(11, 83)
+		m.DrawBraille()
+		return m
+	}
+	m := buildAt(6)
+	if m.ViewMinY() != 0 || m.ViewMaxY() != 100 {
+		t.Fatalf("initial height-6 Y range = %v..%v, want 0..100", m.ViewMinY(), m.ViewMaxY())
+	}
+	m.Resize(50, 18)
+	m.DrawBraille()
+	want := buildAt(18)
+	if m.ViewMinY() != 10 || m.ViewMaxY() != 90 {
+		t.Fatalf("resized height-18 Y range = %v..%v, want 10..90", m.ViewMinY(), m.ViewMaxY())
+	}
+	if m.View() != want.View() {
+		t.Fatalf("resized nice-ticks timeseries differs from fresh height-18 build:\n%s\n--- want ---\n%s", m.View(), want.View())
+	}
+}

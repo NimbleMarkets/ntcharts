@@ -368,7 +368,10 @@ type Options struct {
 	// multiples of that stride so they start and end on a label, as
 	// Vega-Lite's nice scales do (line, scatter, timeseries, OHLC, combo and
 	// categorical line/scatter charts; a categorical or time X axis keeps
-	// its own labels).
+	// its own labels). Built models retain their un-widened Y bounds so
+	// Resize refits the nice Y range (note that native *linechart.Model and
+	// single-pane OHLC models still require rebuilding or redrawing marks
+	// after Resize).
 	NiceTicks bool `json:"nice_ticks,omitempty"`
 	// LegendPosition says where a host that frames the chart should put its
 	// legend: LegendTop, LegendBottom or LegendNone; empty is the host's

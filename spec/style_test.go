@@ -531,7 +531,8 @@ func TestNiceTicksShortChartDoesNotFlattenData(t *testing.T) {
 
 func TestSparseCategoryTicksCanStartAtFirstPlotColumn(t *testing.T) {
 	// Plot width is 4 (Width 6 minus 2 Y-axis cols): 4 categories have 1-col slots at cols 0..3.
-	// Tick 0 ("A") has hi=0 and must appear at plot col 0; tick 2 ("CD") has lo=1..hi=3 and fits whole.
+	// Tick 0 ("A") has hi=0 and must appear at plot col 0; adjacent tick 1 ("B") cannot keep a
+	// 1-col gap without moving off col 1 onto col 2 (under "c2"), so "B" must be omitted.
 	s := Spec{
 		Type: ChartTypeScatter, Width: 6, Height: 5,
 		XAxis: XAxis{
@@ -544,6 +545,16 @@ func TestSparseCategoryTicksCanStartAtFirstPlotColumn(t *testing.T) {
 	row := lastLine(view(t, s))
 	if !strings.Contains(row, "A") {
 		t.Fatalf("first 1-column tick label disappeared from %q", row)
+	}
+	if strings.Contains(row, "B") {
+		t.Fatalf("crowded tick label B shifted onto another category's column in %q", row)
+	}
+
+	// Non-adjacent tick 2 ("C") sits at plot col 2 and draws cleanly after "A" at plot col 0.
+	s.XAxis.TickLabels = []string{"A", "", "C", ""}
+	rowSparse := lastLine(view(t, s))
+	if got := strings.Index(rowSparse, "C") - strings.Index(rowSparse, "A"); got != 2 {
+		t.Fatalf("expected A and C two columns apart under c0 and c2, got %q", rowSparse)
 	}
 
 	// Exact-fit first label across cols 0..2 ("Jan" in 3 columns before midpoint to "Jun" at col 5).
@@ -583,7 +594,21 @@ func TestBarCompactValuesAvoidExponentNotation(t *testing.T) {
 		{999.6, "1k"},
 		{-999.6, "-1k"},
 		{999.4, "999"},
+		{1000, "1k"},
+		{1170, "1.17k"},
+		{1200, "1.2k"},
+		{1230, "1.23k"},
+		{-1230, "-1.23k"},
+		{1800, "1.8k"},
+		{1949, "1.95k"},
+		{1951, "1.95k"},
+		{12000, "12k"},
+		{12340, "12.3k"},
+		{120000, "120k"},
+		{123400, "123k"},
 		{999950, "1M"},
+		{1.23e9, "1.23G"},
+		{1.23e12, "1.23T"},
 		{0.000012345, "0.0000123"},
 		{-0.000012345, "-0.0000123"},
 		{-0.0, "0"},
@@ -593,14 +618,16 @@ func TestBarCompactValuesAvoidExponentNotation(t *testing.T) {
 		}
 	}
 	s := Spec{
-		Type: ChartTypeBar, Width: 40, Height: 8,
-		XAxis:   XAxis{Labels: []string{"a", "b"}},
+		Type: ChartTypeBar, Width: 48, Height: 8,
+		XAxis:   XAxis{Labels: []string{"a", "b", "c", "d"}},
 		Options: Options{ShowValues: true},
-		Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{Y: 999.6}, {Y: 0.000012345}}}}},
+		Data: Data{Series: []Series{{Name: "v", Values: []DataPoint{
+			{Y: 999.6}, {Y: 1170}, {Y: 1230}, {Y: 0.000012345},
+		}}}},
 	}
 	v := view(t, s)
-	if strings.ContainsAny(v, "eE") || !strings.Contains(v, "1k") || !strings.Contains(v, "0.0000123") {
-		t.Fatalf("bar values rendered in exponent form or missing:\n%s", v)
+	if strings.ContainsAny(v, "eE") || !strings.Contains(v, "1k") || !strings.Contains(v, "1.17k") || !strings.Contains(v, "1.23k") || !strings.Contains(v, "0.0000123") {
+		t.Fatalf("bar values rendered in exponent form or lost sig figs:\n%s", v)
 	}
 }
 
@@ -647,5 +674,121 @@ func TestUnnamedZeroBarPreservesValuesWithoutShowValues(t *testing.T) {
 	m := built.(*barchart.Model)
 	if got := len(m.Data()[1].Values); got != 2 {
 		t.Fatalf("unnamed zero bar without show_values has %d Values, want 2", got)
+	}
+}
+
+func TestNativeModelsRefitNiceTicksOnResize(t *testing.T) {
+	type resizer interface {
+		Resize(w, h int)
+		ViewMinY() float64
+		ViewMaxY() float64
+	}
+	specs := []Spec{
+		{
+			Type: ChartTypeLine, Width: 50, Height: 6,
+			YAxis:   YAxis{Min: ptrFloat(11)},
+			Options: Options{NiceTicks: true},
+			Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 0.0, Y: 11}, {X: 1.0, Y: 83}}}}},
+		},
+		{
+			Type: ChartTypeScatter, Width: 50, Height: 6,
+			YAxis:   YAxis{Min: ptrFloat(11)},
+			Options: Options{NiceTicks: true},
+			Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 0.0, Y: 11}, {X: 1.0, Y: 83}}}}},
+		},
+		{
+			Type: ChartTypeTimeSeries, Width: 50, Height: 6,
+			YAxis:   YAxis{Min: ptrFloat(11)},
+			Options: Options{NiceTicks: true},
+			Data: Data{Series: []Series{{Name: "v", Values: []DataPoint{
+				{X: "2026-01-01T00:00:00Z", Y: 11},
+				{X: "2026-01-02T00:00:00Z", Y: 83},
+			}}}},
+		},
+		{
+			Type: ChartTypeOHLC, Width: 50, Height: 6,
+			Options: Options{NiceTicks: true},
+			Data: Data{Series: []Series{{Name: "v", OHLC: []OHLCPoint{
+				{T: "2026-01-01T00:00:00Z", O: 20, H: 83, L: 11, C: 70},
+				{T: "2026-01-02T00:00:00Z", O: 70, H: 80, L: 15, C: 60},
+			}}}},
+		},
+	}
+	for _, s := range specs {
+		built, err := Build(s)
+		if err != nil {
+			t.Fatalf("%s: %v", s.Type, err)
+		}
+		m := built.(resizer)
+		if m.ViewMinY() != 0 || m.ViewMaxY() != 100 {
+			t.Fatalf("%s height-6 Y range = %v..%v, want 0..100", s.Type, m.ViewMinY(), m.ViewMaxY())
+		}
+		m.Resize(50, 18)
+		if m.ViewMinY() != 10 || m.ViewMaxY() != 90 {
+			t.Fatalf("%s resized height-18 Y range = %v..%v, want 10..90", s.Type, m.ViewMinY(), m.ViewMaxY())
+		}
+	}
+}
+
+func TestNiceTicksDefaultWholeNumberFormatLabelsBothEnds(t *testing.T) {
+	s := Spec{
+		Type: ChartTypeLine, Width: 40, Height: 22,
+		YAxis:   YAxis{Min: ptrFloat(0.6), Max: ptrFloat(2.9)},
+		Options: Options{NiceTicks: true},
+		Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 0.0, Y: 0.6}, {X: 1.0, Y: 2.9}}}}},
+	}
+	labels := yAxisLabels(view(t, s))
+	if got := strings.Join(labels, " "); got != "3 2 1 0" {
+		t.Fatalf("Y labels = %q, want \"3 2 1 0\" with both ends labelled", got)
+	}
+}
+
+func TestZeroLineAlignsWithZeroTickUnderNiceTicks(t *testing.T) {
+	specs := []struct {
+		name string
+		spec Spec
+	}{
+		{
+			name: "scatter",
+			spec: Spec{
+				Type: ChartTypeScatter, Width: 30, Height: 8,
+				Options: Options{ZeroLine: true, NiceTicks: true},
+				Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 0.0, Y: -3}, {X: 4.0, Y: 3}}}}},
+			},
+		},
+		{
+			name: "line",
+			spec: Spec{
+				Type: ChartTypeLine, Width: 30, Height: 8,
+				Options: Options{ZeroLine: true, NiceTicks: true},
+				Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: 0.0, Y: -3}, {X: 4.0, Y: 3}}}}},
+			},
+		},
+		{
+			name: "categorical_scatter",
+			spec: Spec{
+				Type: ChartTypeScatter, Width: 30, Height: 8,
+				XAxis:   XAxis{Type: XAxisCategory, Labels: []string{"a", "b"}},
+				Options: Options{ZeroLine: true, NiceTicks: true},
+				Data:    Data{Series: []Series{{Name: "v", Values: []DataPoint{{X: "a", Y: -3}, {X: "b", Y: 3}}}}},
+			},
+		},
+	}
+	for _, tc := range specs {
+		t.Run(tc.name, func(t *testing.T) {
+			v := view(t, tc.spec)
+			zeroTickRow, zeroLineRow := -1, -1
+			for idx, line := range strings.Split(v, "\n") {
+				if bar := strings.Index(line, "│"); bar > 0 && strings.TrimSpace(line[:bar]) == "0" {
+					zeroTickRow = idx
+				}
+				if strings.ContainsRune(line, '┄') {
+					zeroLineRow = idx
+				}
+			}
+			if zeroTickRow < 0 || zeroLineRow < 0 || zeroTickRow != zeroLineRow {
+				t.Fatalf("%s: 0 tick row = %d, zero line row = %d (want equal):\n%s", tc.name, zeroTickRow, zeroLineRow, v)
+			}
+		})
 	}
 }

@@ -289,7 +289,11 @@ func (a niceAxis) at(v float64) (t tick, ok bool) {
 	if (p == 0 && exact > endSlack) || (p == a.last && exact < float64(a.size)-endSlack) {
 		return tick{}, false
 	}
-	return tick{pos: p, value: v, label: a.format(p, v)}, true
+	var label string
+	if a.format != nil {
+		label = a.format(p, v)
+	}
+	return tick{pos: p, value: v, label: label}, true
 }
 
 // clear reports whether tick hi can be drawn after tick lo: Y labels at
@@ -302,6 +306,50 @@ func (a niceAxis) clear(lo, hi tick) bool {
 	return hi.pos-lo.pos >= max(a.step, 1)
 }
 
+// strideTicks returns the ticks at multiples of stride within a.min..a.max,
+// and reports whether at least two ticks fit clear of each other without
+// repeating adjacent formatted labels.
+func (a niceAxis) strideTicks(stride niceStride) ([]tick, bool) {
+	var ticks []tick
+	// Count the multiples instead of stepping k itself: far from zero
+	// k+1 == k, and a loop on k would never end. Such multiples are
+	// not distinct values, so their labels repeat and the stride is
+	// passed over.
+	first := math.Ceil(a.min/stride.val - 1e-9)
+	for i := 0; i <= a.size*100+1; i++ {
+		v := stride.mul(first + float64(i))
+		if !(v <= a.max+stride.val*1e-9) {
+			break
+		}
+		if math.Abs(v) < stride.val*1e-9 {
+			v = 0
+		}
+		t, drawn := a.at(v)
+		if !drawn || (a.labelCells && t.pos+len(t.label) > a.size+1) {
+			continue
+		}
+		if n := len(ticks); n > 0 && (!a.clear(ticks[n-1], t) || (a.format != nil && ticks[n-1].label == t.label)) {
+			return nil, false
+		}
+		ticks = append(ticks, t)
+	}
+	return ticks, len(ticks) >= 2
+}
+
+// pickTicks returns the smallest candidate stride accepted by strideTicks and
+// its ticks, or a zero stride when none yields at least two clear ticks.
+func (a niceAxis) pickTicks() (niceStride, []tick) {
+	if a.step <= 0 || a.size <= 0 || a.last < 0 || !(a.max > a.min) {
+		return niceStride{}, nil
+	}
+	for _, stride := range niceStrides(a.max-a.min, a.size) {
+		if ticks, ok := a.strideTicks(stride); ok {
+			return stride, ticks
+		}
+	}
+	return niceStride{}, nil
+}
+
 // ticks returns the labels at the multiples of the smallest stride whose
 // labels are distinct and clear of each other, with at least two of them;
 // or, if none has two, the two ends of the axis when they are clear.
@@ -309,35 +357,8 @@ func (a niceAxis) ticks() []tick {
 	if a.step <= 0 || a.size <= 0 || a.last < 0 || !(a.max > a.min) {
 		return nil
 	}
-	for _, stride := range niceStrides(a.max-a.min, a.size) {
-		var ticks []tick
-		ok := true
-		// Count the multiples instead of stepping k itself: far from zero
-		// k+1 == k, and a loop on k would never end. Such multiples are
-		// not distinct values, so their labels repeat and the stride is
-		// passed over.
-		first := math.Ceil(a.min/stride.val - 1e-9)
-		for i := 0; i <= a.size*100+1; i++ {
-			v := stride.mul(first + float64(i))
-			if !(v <= a.max+stride.val*1e-9) {
-				break
-			}
-			if math.Abs(v) < stride.val*1e-9 {
-				v = 0
-			}
-			t, drawn := a.at(v)
-			if !drawn || (a.labelCells && t.pos+len(t.label) > a.size+1) {
-				continue
-			}
-			if n := len(ticks); n > 0 && (!a.clear(ticks[n-1], t) || ticks[n-1].label == t.label) {
-				ok = false
-				break
-			}
-			ticks = append(ticks, t)
-		}
-		if ok && len(ticks) >= 2 {
-			return ticks
-		}
+	if _, ticks := a.pickTicks(); len(ticks) >= 2 {
+		return ticks
 	}
 	lo, hi := tick{pos: 0, value: a.min, label: a.format(0, a.min)}, tick{pos: a.last, value: a.max, label: a.format(a.last, a.max)}
 	if a.clear(lo, hi) && lo.label != hi.label {
@@ -346,41 +367,75 @@ func (a niceAxis) ticks() []tick {
 	return []tick{lo}
 }
 
+// widenToStride widens min..max outward to whole multiples of s without
+// narrowing origMin..origMax.
+func widenToStride(min, max, origMin, origMax float64, s niceStride) (lo, hi float64, ok bool) {
+	kLo := math.Floor(min/s.val + 1e-9)
+	lo = s.mul(kLo)
+	if lo > origMin {
+		lo = s.mul(kLo - 1)
+	}
+	kHi := math.Ceil(max/s.val - 1e-9)
+	hi = s.mul(kHi)
+	if hi < origMax {
+		hi = s.mul(kHi + 1)
+	}
+	if math.IsInf(lo, 0) || math.IsInf(hi, 0) || math.IsInf(hi-lo, 0) || lo > origMin || hi < origMax {
+		return 0, 0, false
+	}
+	return lo, hi, true
+}
+
 // NiceRange returns min and max widened to whole multiples of the stride
 // that nice ticks (see WithNiceTicks) over size rows at least step rows
 // apart would use, so the axis starts and ends on a label. A bound already
 // on a multiple stays. A range too large to widen, or with no usable
 // stride, is returned as it is.
+//
+// NiceRange checks row spacing only; use NiceRangeWithFormat when an axis
+// LabelFormatter may round adjacent multiples to the same text.
 func NiceRange(min, max float64, size, step int) (float64, float64) {
+	return NiceRangeWithFormat(min, max, size, step, nil)
+}
+
+// NiceRangeWithFormat is NiceRange using format to reject strides whose
+// formatted tick labels repeat, matching nice-tick selection on the axis.
+// A nil format checks row spacing only.
+func NiceRangeWithFormat(min, max float64, size, step int, format LabelFormatter) (float64, float64) {
 	if !(max > min) || size <= 0 || step <= 0 || size < 2*step {
 		return min, max
 	}
 	origMin, origMax := min, max
 	for range 4 {
-		var stride niceStride
+		var (
+			found  bool
+			lo, hi float64
+		)
 		for _, s := range niceStrides(max-min, size) {
-			if s.val/(max-min)*float64(size) >= float64(step) {
-				stride = s
-				break
+			cLo, cHi, ok := widenToStride(min, max, origMin, origMax, s)
+			if !ok || s.val/(cHi-cLo)*float64(size) < float64(step) {
+				continue
 			}
-		}
-		if stride.val == 0 {
+			a := niceAxis{min: cLo, max: cHi, size: size, last: size, step: step, format: format}
+			if _, ok := a.strideTicks(s); !ok {
+				continue
+			}
+			picked, _ := a.pickTicks()
+			if picked.val == s.val {
+				return cLo, cHi
+			}
+			// A smaller stride fits inside cLo..cHi without dividing its bounds;
+			// widen to that stride so the next pass settles on a shared stride.
+			if picked.val > 0 {
+				if pLo, pHi, pOK := widenToStride(cLo, cHi, origMin, origMax, picked); pOK {
+					lo, hi, found = pLo, pHi, true
+					break
+				}
+			}
+			lo, hi, found = cLo, cHi, true
 			break
 		}
-		kLo := math.Floor(min/stride.val + 1e-9)
-		lo := stride.mul(kLo)
-		if lo > origMin {
-			lo = stride.mul(kLo - 1)
-		}
-		kHi := math.Ceil(max/stride.val - 1e-9)
-		hi := stride.mul(kHi)
-		if hi < origMax {
-			hi = stride.mul(kHi + 1)
-		}
-		if math.IsInf(lo, 0) || math.IsInf(hi, 0) || math.IsInf(hi-lo, 0) || lo > origMin || hi < origMax {
-			break
-		}
-		if lo == min && hi == max {
+		if !found || (lo == min && hi == max) {
 			break
 		}
 		min, max = lo, hi

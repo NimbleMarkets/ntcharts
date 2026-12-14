@@ -176,6 +176,22 @@ func (m *Model) SetNiceTicks(x, y bool) {
 	m.rescaleData()
 }
 
+// SetNiceYRange sets the un-widened left Y range and widens it to whole ticks
+// when nice Y ticks are enabled on a linear axis. See
+// linechart.Model.SetNiceYRange. Existing data will be rescaled.
+func (m *Model) SetNiceYRange(min, max float64) {
+	m.Model.SetNiceYRange(min, max)
+	m.rescaleData()
+}
+
+// SetNiceY2Range sets the un-widened right Y range and widens it to whole
+// ticks when nice Y ticks are enabled on a linear right axis. See
+// linechart.Model.SetNiceY2Range. Existing data will be rescaled.
+func (m *Model) SetNiceY2Range(min, max float64) {
+	m.Model.SetNiceY2Range(min, max)
+	m.rescaleData()
+}
+
 // SetXScale sets the scale of the X axis. See linechart.Model.SetXScale.
 // Existing data will be rescaled.
 func (m *Model) SetXScale(s linechart.Scale) {

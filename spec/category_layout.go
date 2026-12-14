@@ -46,7 +46,7 @@ func drawTickLabels(m *linechart.Model, ticks []string, centers []int) {
 		if end >= 0 {
 			lo = max(lo, end+2)
 		}
-		if hi < lo {
+		if lo > c || hi < c {
 			continue
 		}
 		text := ansi.Truncate(ticks[i], hi-lo+1, "")

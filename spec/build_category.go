@@ -127,13 +127,10 @@ func (m *CategoricalModel) applyNiceRanges() {
 		return
 	}
 	if m.data.YAxis.Scale != ScaleLog {
-		lo, hi := linechart.NiceRange(m.raw.min, m.raw.max, m.GraphHeight(), m.YStep())
-		m.SetYRange(lo, hi)
-		m.SetViewYRange(lo, hi)
+		m.SetNiceYRange(m.raw.min, m.raw.max)
 	}
 	if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog {
-		a.Min, a.Max = linechart.NiceRange(m.raw.min2, m.raw.max2, m.GraphHeight(), m.YStep())
-		m.SetY2Axis(a)
+		m.SetNiceY2Range(m.raw.min2, m.raw.max2)
 	}
 }
 

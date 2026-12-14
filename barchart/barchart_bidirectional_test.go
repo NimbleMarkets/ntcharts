@@ -363,3 +363,66 @@ func TestStackedSegmentsLeaveNoGap(t *testing.T) {
 	sparse := New(10, 10, WithDataSet([]BarData{{Label: "Z", Values: zeros}}))
 	sparse.Draw()
 }
+
+func TestStackedSharedOutermostFractionalCellDoesNotOverfill(t *testing.T) {
+	a := lipgloss.NewStyle().Foreground(lipgloss.Color("4"))
+	b := lipgloss.NewStyle().Foreground(lipgloss.Color("1"))
+	c := lipgloss.NewStyle().Foreground(lipgloss.Color("2"))
+
+	for _, horizontal := range []bool{false, true} {
+		newChart := func(values ...BarValue) Model {
+			opts := []Option{WithMaxValue(8), WithDataSet([]BarData{{Label: "A", Values: values}})}
+			if horizontal {
+				opts = append(opts, WithHorizontalBars())
+			}
+			m := New(10, 10, opts...)
+			m.Draw()
+			return m
+		}
+		cellAt := func(m *Model, idx int) canvas.Cell {
+			if horizontal {
+				return m.Canvas.Cell(canvas.Point{X: m.origin.X + 1 + idx, Y: 0})
+			}
+			return m.Canvas.Cell(canvas.Point{X: 0, Y: m.origin.Y - 1 - idx})
+		}
+		halfRune := runes.LowerBlockFour
+		quarterRune := runes.LowerBlockTwo
+		if horizontal {
+			halfRune = runes.LeftBlockFour
+			quarterRune = runes.LeftBlockTwo
+		}
+
+		// Scaled segments 1.3 + 0.2 = 1.5 both end in cell 1: cell 1 must stay
+		// a half block (1.5 total extent) with terminal background, not fill to 2.0.
+		m := newChart(BarValue{Value: 1.3, Style: a}, BarValue{Value: 0.2, Style: b})
+		c0, c1, c2 := cellAt(&m, 0), cellAt(&m, 1), cellAt(&m, 2)
+		if c0.Rune != runes.FullBlock || c0.Style.GetForeground() != a.GetForeground() {
+			t.Fatalf("horizontal=%v: cell 0 = (%q, %v), want FullBlock in a", horizontal, c0.Rune, c0.Style.GetForeground())
+		}
+		if _, none := c1.Style.GetBackground().(lipgloss.NoColor); !none {
+			t.Fatalf("horizontal=%v: shared tip cell 1 set background %v, inflating 1.5 bar to 2.0", horizontal, c1.Style.GetBackground())
+		}
+		if c1.Rune != halfRune || c1.Style.GetForeground() != a.GetForeground() {
+			t.Fatalf("horizontal=%v: cell 1 = (%q, %v), want %q in inner tie-winner a", horizontal, c1.Rune, c1.Style.GetForeground(), halfRune)
+		}
+		if c2.Rune != runes.Null {
+			t.Fatalf("horizontal=%v: cell 2 = %q, want empty", horizontal, c2.Rune)
+		}
+
+		// When the outer segment dominates the shared fractional tip (1.125 + 0.375 = 1.5),
+		// keep the 1.5 extent in the outer segment's colour on terminal background.
+		mOuter := newChart(BarValue{Value: 1.125, Style: a}, BarValue{Value: 0.375, Style: b})
+		tip := cellAt(&mOuter, 1)
+		if _, none := tip.Style.GetBackground().(lipgloss.NoColor); !none || tip.Rune != halfRune || tip.Style.GetForeground() != b.GetForeground() {
+			t.Fatalf("horizontal=%v: outer-dominant tip = (%q, fg=%v, bg=%v), want %q in b on NoColor", horizontal, tip.Rune, tip.Style.GetForeground(), tip.Style.GetBackground(), halfRune)
+		}
+
+		// Three segments where two meet inside a cell that a third segment fills past
+		// (1.25 + 0.5 + 1.25 = 3.0): cell 1 blends a over b with no terminal background.
+		mThree := newChart(BarValue{Value: 1.25, Style: a}, BarValue{Value: 0.5, Style: b}, BarValue{Value: 1.25, Style: c})
+		mid := cellAt(&mThree, 1)
+		if mid.Rune != quarterRune || mid.Style.GetForeground() != a.GetForeground() || mid.Style.GetBackground() != b.GetForeground() {
+			t.Fatalf("horizontal=%v: 3-segment interior cell = (%q, fg=%v, bg=%v), want (%q, a, b)", horizontal, mid.Rune, mid.Style.GetForeground(), mid.Style.GetBackground(), quarterRune)
+		}
+	}
+}
