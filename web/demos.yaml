@@ -99,6 +99,12 @@ groups:
         title: Graph (rows)
         blurb: Row rendering on the Canvas grid.
         source: ./examples/graph/rows
+  - title: Spec
+    demos:
+      - name: spec-styling
+        title: Spec Styling
+        blurb: Declarative chart styling gallery — toggle <kbd>n</kbd> nice ticks, <kbd>v</kbd> bar value labels, <kbd>t</kbd> sparse tick labels, <kbd>z</kbd> zero line, and <kbd>s</kbd> scatter symbols across five tabs, or resize with <kbd>[</kbd>/<kbd>]</kbd> and <kbd>j</kbd>/<kbd>k</kbd>.
+        source: ./examples/spec-styling
   - title: Picture
     demos:
       - name: chartpicture
