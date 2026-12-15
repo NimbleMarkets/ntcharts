@@ -105,9 +105,16 @@ const (
 
 // Legend positions for Options.LegendPosition.
 const (
-	LegendTop    = "top"
-	LegendBottom = "bottom"
-	LegendNone   = "none"
+	LegendTop       = "top"
+	LegendBottom    = "bottom"
+	LegendNone      = "none"
+	LegendSeriesEnd = "series-end"
+)
+
+// Reference axis constants for Reference.Axis.
+const (
+	ReferenceAxisX = "x"
+	ReferenceAxisY = "y"
 )
 
 // CandleStyle constants for Options.CandleStyle.
@@ -174,6 +181,16 @@ type XAxis struct {
 	// charts (numeric X); it is a Build error on every other chart type,
 	// and for any X value <= 0. Unknown values fail Validate.
 	Scale string `json:"scale,omitempty"`
+	// Min pins the numeric X axis minimum on line and scatter charts.
+	Min *float64 `json:"min,omitempty"`
+	// Max pins the numeric X axis maximum on line and scatter charts.
+	Max *float64 `json:"max,omitempty"`
+	// Reverse inverts a linear numeric X axis so larger values sit on the left.
+	Reverse bool `json:"reverse,omitempty"`
+	// Show controls whether the X axis line and tick labels are drawn (default true).
+	Show *bool `json:"show,omitempty"`
+	// ShowLabels controls whether X tick labels are drawn when the axis is shown (default true).
+	ShowLabels *bool `json:"show_labels,omitempty"`
 }
 
 // YAxis describes the Y axis of a chart.
@@ -198,6 +215,12 @@ type YAxis struct {
 	// unpinned bound widens to a whole decade; Min and Max stay in data
 	// units. Unknown values fail Validate.
 	Scale string `json:"scale,omitempty"`
+	// Reverse inverts a linear Y axis so smaller values (e.g. rank 1) sit at the top.
+	Reverse bool `json:"reverse,omitempty"`
+	// Show controls whether the Y axis line and tick labels are drawn (default true).
+	Show *bool `json:"show,omitempty"`
+	// ShowLabels controls whether Y tick labels are drawn when the axis is shown (default true).
+	ShowLabels *bool `json:"show_labels,omitempty"`
 }
 
 // Spec is the top-level neutral description of a chart.
@@ -234,10 +257,28 @@ type Spec struct {
 	// Heat holds heatmap cell/matrix data. Required (non-nil, non-empty) for
 	// ChartTypeHeatmap.
 	Heat *HeatData `json:"heat,omitempty"`
+	// References holds optional reference rules or per-category target markers.
+	References []Reference `json:"references,omitempty"`
 	// Options holds common, surface-agnostic rendering options.
 	Options Options `json:"options,omitzero"`
 	// Theme holds surface-agnostic colour theming.
 	Theme Theme `json:"theme,omitzero"`
+}
+
+// Reference describes a reference rule across the plot or a target marker on a category.
+type Reference struct {
+	// Axis selects which axis Value is measured on: "" or ReferenceAxisY for
+	// the primary value axis, or ReferenceAxisX for the domain/X axis.
+	Axis string `json:"axis,omitempty"`
+	// Value is the data coordinate on Axis.
+	Value float64 `json:"value"`
+	// Category optionally restricts a target marker to one category label on
+	// a bar or categorical chart (e.g. a Bullet Chart target).
+	Category string `json:"category,omitempty"`
+	// Label is an optional short caption drawn at the rule when room allows.
+	Label string `json:"label,omitempty"`
+	// Color is an optional hex or named colour for the rule.
+	Color string `json:"color,omitempty"`
 }
 
 // Data describes the series of a chart.
@@ -289,8 +330,20 @@ type DataPoint struct {
 
 	// X is the independent-axis coordinate.
 	X any `json:"x,omitempty"`
+	// Y0 is an optional starting value for a floating/range bar ([Y0, Y]).
+	Y0 *float64 `json:"y0,omitempty"`
 	// Y is the dependent-axis value.
 	Y float64 `json:"y"`
+	// Low is an optional lower whisker/extent for summary range marks (e.g. Boxplot).
+	Low *float64 `json:"low,omitempty"`
+	// Mid is an optional interior marker for summary range marks (e.g. Boxplot median).
+	Mid *float64 `json:"mid,omitempty"`
+	// High is an optional upper whisker/extent for summary range marks (e.g. Boxplot).
+	High *float64 `json:"high,omitempty"`
+	// StartSymbol is an optional single-cell rune drawn at Y0 on range marks (e.g. Ranged Dot Plot).
+	StartSymbol string `json:"start_symbol,omitempty"`
+	// EndSymbol is an optional single-cell rune drawn at Y on range marks (e.g. Ranged Dot Plot).
+	EndSymbol string `json:"end_symbol,omitempty"`
 	// Size is an optional scatter point weight. Surfaces that do not support
 	// variable point sizing may ignore it.
 	Size *float64 `json:"size,omitempty"`
@@ -333,6 +386,11 @@ type HeatData struct {
 	MinValue *float64 `json:"min_value,omitempty"`
 	// MaxValue pins the colour-scale domain maximum. If nil, auto.
 	MaxValue *float64 `json:"max_value,omitempty"`
+	// Breaks optionally partitions cell values into len(Breaks)+1 stepped
+	// colour classes at strictly ascending thresholds: values < Breaks[0]
+	// take class 0, [Breaks[k-1], Breaks[k]) take class k, and >= Breaks[last]
+	// take the final class.
+	Breaks []float64 `json:"breaks,omitempty"`
 }
 
 // Options are common, surface-agnostic rendering options.
@@ -439,6 +497,14 @@ func (s Spec) Validate() error {
 		if s.Heat == nil || (len(s.Heat.Cells) == 0 && len(s.Heat.Matrix) == 0) {
 			return fmt.Errorf("spec: heatmap requires Heat data (cells or matrix)")
 		}
+		for i, br := range s.Heat.Breaks {
+			if math.IsNaN(br) || math.IsInf(br, 0) {
+				return fmt.Errorf("spec: heat breaks[%d] must be finite", i)
+			}
+			if i > 0 && !(br > s.Heat.Breaks[i-1]) {
+				return fmt.Errorf("spec: heat breaks must be strictly ascending (%v then %v)", s.Heat.Breaks[i-1], br)
+			}
+		}
 	default:
 		if len(s.Data.Series) == 0 {
 			return fmt.Errorf("spec: at least one Series is required")
@@ -510,13 +576,39 @@ func (s Spec) Validate() error {
 		return fmt.Errorf("spec: orientation %q must be vertical or horizontal", s.Options.Orientation)
 	}
 	switch s.Options.LegendPosition {
-	case "", LegendTop, LegendBottom, LegendNone:
+	case "", LegendTop, LegendBottom, LegendNone, LegendSeriesEnd:
 	default:
-		return fmt.Errorf("spec: legend_position %q must be top, bottom or none", s.Options.LegendPosition)
+		return fmt.Errorf("spec: legend_position %q must be top, bottom, none or series-end", s.Options.LegendPosition)
 	}
 	for i, ser := range s.Data.Series {
 		if ser.Symbol != "" && (utf8.RuneCountInString(ser.Symbol) != 1 || ansi.StringWidth(ser.Symbol) != 1) {
 			return fmt.Errorf("spec: series[%d] symbol %q must be one single-width rune", i, ser.Symbol)
+		}
+		for j, p := range ser.Values {
+			for _, f := range []struct {
+				name string
+				v    *float64
+			}{{"y0", p.Y0}, {"low", p.Low}, {"mid", p.Mid}, {"high", p.High}} {
+				if f.v != nil && (math.IsNaN(*f.v) || math.IsInf(*f.v, 0)) {
+					return fmt.Errorf("spec: series[%d] point %d %s must be finite", i, j, f.name)
+				}
+			}
+			if p.StartSymbol != "" && (utf8.RuneCountInString(p.StartSymbol) != 1 || ansi.StringWidth(p.StartSymbol) != 1) {
+				return fmt.Errorf("spec: series[%d] point %d start_symbol %q must be one single-width rune", i, j, p.StartSymbol)
+			}
+			if p.EndSymbol != "" && (utf8.RuneCountInString(p.EndSymbol) != 1 || ansi.StringWidth(p.EndSymbol) != 1) {
+				return fmt.Errorf("spec: series[%d] point %d end_symbol %q must be one single-width rune", i, j, p.EndSymbol)
+			}
+		}
+	}
+	for i, ref := range s.References {
+		switch ref.Axis {
+		case "", ReferenceAxisX, ReferenceAxisY:
+		default:
+			return fmt.Errorf("spec: references[%d] axis %q must be x or y", i, ref.Axis)
+		}
+		if math.IsNaN(ref.Value) || math.IsInf(ref.Value, 0) {
+			return fmt.Errorf("spec: references[%d] value must be finite", i)
 		}
 	}
 
@@ -549,6 +641,22 @@ func (s Spec) Validate() error {
 func (s Spec) MarshalJSON() ([]byte, error) {
 	type alias Spec
 	return json.Marshal(alias(s))
+}
+
+// IsRangeBar reports whether a bar spec carries range, floating-base, or
+// summary-whisker points (e.g. Waterfall, Gantt, Ranged Dot, or Boxplot).
+func IsRangeBar(s Spec) bool {
+	if s.Type != ChartTypeBar || IsCategoricalCombo(s) {
+		return false
+	}
+	for _, ser := range s.Data.Series {
+		for _, p := range ser.Values {
+			if p.Y0 != nil || p.Low != nil || p.Mid != nil || p.High != nil || p.StartSymbol != "" || p.EndSymbol != "" {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // HasVolume reports whether the OHLC volume panel is enabled and has data.

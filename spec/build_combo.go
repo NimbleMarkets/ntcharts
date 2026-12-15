@@ -52,6 +52,10 @@ func buildCombo(s Spec) (*ComboModel, error) {
 	if s.Theme.Foreground != "" {
 		m.AxisStyle = lipgloss.NewStyle().Foreground(lipgloss.Color(s.Theme.Foreground))
 	}
+	applyLineAxisVisibility(&m.Model, s.XAxis, s.YAxis)
+	if !axisLabelsShown(s.XAxis.Show, s.XAxis.ShowLabels) {
+		m.tickLabels = make([]string, len(c.Labels))
+	}
 	if m.niceTicks {
 		m.SetNiceTicks(false, true)
 		m.applyNiceRanges()
@@ -110,10 +114,12 @@ func (m *ComboModel) Draw() {
 	for x := 0; x < w; x++ {
 		m.Canvas.SetCell(canvas.Point{X: start + x, Y: baseline}, canvas.NewCellWithStyle('─', m.AxisStyle))
 	}
-	if len(m.tickLabels) > 0 {
-		drawTickLabels(&m.Model, m.tickLabels, centers)
-	} else {
-		drawCategoryLabels(&m.Model, m.data.Labels, centers)
+	if m.XStep() > 0 {
+		if len(m.tickLabels) > 0 {
+			drawTickLabels(&m.Model, m.tickLabels, centers)
+		} else {
+			drawCategoryLabels(&m.Model, m.data.Labels, centers)
+		}
 	}
 	for i := range m.data.Labels {
 		// Partition the entire plot into slots; collisions in dense charts remain

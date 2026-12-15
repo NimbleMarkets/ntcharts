@@ -3,14 +3,17 @@ package spec
 import (
 	"encoding/json"
 	"fmt"
+	"image/color"
 	"math"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/NimbleMarkets/ntcharts/v2/barchart"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas"
+	"github.com/NimbleMarkets/ntcharts/v2/canvas/runes"
 	"github.com/NimbleMarkets/ntcharts/v2/heatmap"
 	"github.com/NimbleMarkets/ntcharts/v2/linechart"
+	"github.com/NimbleMarkets/ntcharts/v2/linechart/timeserieslinechart"
 )
 
 // MarkMetadata preserves a producer's stable identity and original field values.
@@ -49,13 +52,16 @@ type InteractiveModel struct {
 	model    interface{ View() string }
 }
 
-// BuildInteractive supports ordinary bar, scatter and heatmap charts. Combos
-// are rejected. Marks with metadata use producer IDs; without metadata IDs are
-// positional and are stable only while data order is unchanged. If any mark
-// has metadata, missing metadata denotes a synthetic/noninteractive datum.
+// BuildInteractive supports bar (including range bars and categorical combos),
+// line, timeseries, scatter and heatmap charts. Marks with metadata use
+// producer IDs; without metadata IDs are positional and are stable only while
+// data order is unchanged. If any mark has metadata, missing metadata denotes
+// a synthetic/noninteractive datum.
 func BuildInteractive(s Spec) (*InteractiveModel, error) {
-	if s.Type != ChartTypeBar && s.Type != ChartTypeScatter && s.Type != ChartTypeHeatmap || IsCategoricalCombo(s) {
-		return nil, fmt.Errorf("spec: interactive rendering supports bar, scatter and heatmap")
+	switch s.Type {
+	case ChartTypeBar, ChartTypeScatter, ChartTypeHeatmap, ChartTypeLine, ChartTypeTimeSeries:
+	default:
+		return nil, fmt.Errorf("spec: interactive rendering supports bar, line, timeseries, scatter and heatmap")
 	}
 	if _, err := Build(s); err != nil {
 		return nil, err
@@ -312,9 +318,15 @@ func (m *InteractiveModel) draw() error {
 	switch b := built.(type) {
 	case *barchart.Model:
 		c = &b.Canvas
+	case *RangeBarModel:
+		c = &b.Canvas
+	case *ComboModel:
+		c = &b.Canvas
 	case *linechart.Model:
 		c = &b.Canvas
 	case *CategoricalModel:
+		c = &b.Canvas
+	case *timeserieslinechart.Model:
 		c = &b.Canvas
 	case *heatmap.Model:
 		c = &b.Canvas
@@ -333,7 +345,8 @@ func (m *InteractiveModel) draw() error {
 			cells[p] = append(cells[p], i)
 		}
 	}
-	if b, ok := built.(*barchart.Model); ok {
+	switch b := built.(type) {
+	case *barchart.Model:
 		indices := map[[2]int]int{}
 		for i, v := range m.marks {
 			segment := 0
@@ -355,28 +368,136 @@ func (m *InteractiveModel) draw() error {
 				}
 			}
 		}
-	} else {
+	case *RangeBarModel:
+		for i, v := range m.marks {
+			for _, cp := range b.hitCells[[2]int{v.Series, v.Point}] {
+				add(cp, i)
+			}
+		}
+	case *ComboModel:
+		w, h := b.GraphWidth(), b.GraphHeight()
+		n := len(b.data.Labels)
+		if w > 0 && h > 0 && n > 0 {
+			start := b.Origin().X + 1
+			centers := categoryCenters(w, n)
+			catIndex := make(map[string]int, n)
+			for idx, l := range b.data.Labels {
+				catIndex[l] = idx
+			}
+			row := func(val float64) int {
+				return int(math.Round((b.data.Max - val) / (b.data.Max - b.data.Min) * float64(h)))
+			}
+			baseline := row(0)
+			for i, v := range m.marks {
+				ser := m.spec.Data.Series[v.Series]
+				p := ser.Values[v.Point]
+				cIdx := v.Point
+				if x := PointX(p, v.Point, m.spec.Data.XAxisData); x != nil {
+					if s, ok := pointString(x); ok {
+						if k, exists := catIndex[s]; exists {
+							cIdx = k
+						}
+					}
+				}
+				if cIdx < 0 || cIdx >= n {
+					continue
+				}
+				center := centers[cIdx]
+				if v.Series == b.data.BarIndex {
+					left, right := cIdx*w/n, (cIdx+1)*w/n
+					bw := max(1, (right-left)*3/4)
+					if bw%2 == 0 {
+						bw--
+					}
+					bw = min(bw, 2*min(center, w-1-center)+1)
+					top := row(math.Max(b.data.Min, math.Min(b.data.Max, p.Y)))
+					for y := max(0, min(top, baseline)); y <= min(h-1, max(top, baseline)); y++ {
+						for x := center - (bw-1)/2; x <= center+bw/2; x++ {
+							add(canvas.Point{X: start + x, Y: y}, i)
+						}
+					}
+				} else if v.Series == b.data.LineIndex {
+					if b.data.Max2 > b.data.Min2 {
+						ly := int(math.Round((b.data.Max2 - p.Y) / (b.data.Max2 - b.data.Min2) * float64(h-1)))
+						ly = max(0, min(h-1, ly))
+						add(canvas.Point{X: start + center, Y: ly}, i)
+					}
+				}
+			}
+		}
+	default:
 		for i, v := range m.marks {
 			switch b := built.(type) {
 			case *linechart.Model:
 				ser := m.spec.Data.Series[v.Series]
 				p := ser.Values[v.Point]
+				x := resolveXFloat(m.spec, p, v.Point)
+				if m.spec.XAxis.Reverse {
+					x = -x
+				}
 				y := p.Y
 				if ser.YAxis == YAxisRight {
-					y = b.Y2ToY(y)
+					if m.spec.Y2Axis != nil && m.spec.Y2Axis.Reverse {
+						y = b.Y2ToY(-y)
+					} else {
+						y = b.Y2ToY(y)
+					}
+				} else if m.spec.YAxis.Reverse {
+					y = -y
 				}
-				if cp, ok := b.PointCell(canvas.Float64Point{X: resolveXFloat(m.spec, p, v.Point), Y: y}); ok {
+				if cp, ok := b.PointCell(canvas.Float64Point{X: x, Y: y}); ok {
 					add(cp, i)
 				}
 			case *CategoricalModel:
-				ser := b.data.Data.Series[v.Series]
+				ser := m.spec.Data.Series[v.Series]
 				p := ser.Values[v.Point]
+				cIdx := v.Point
+				if x := PointX(p, v.Point, m.spec.Data.XAxisData); x != nil {
+					if str, ok := pointString(x); ok {
+						for k, l := range b.labels {
+							if l == str {
+								cIdx = k
+								break
+							}
+						}
+					}
+				}
+				if cIdx < 0 || cIdx >= len(b.labels) {
+					continue
+				}
 				centers := categoryCenters(b.GraphWidth(), len(b.labels))
 				y := p.Y
 				if ser.YAxis == YAxisRight {
-					y = b.Y2ToY(y)
+					if m.spec.Y2Axis != nil && m.spec.Y2Axis.Reverse {
+						y = b.Y2ToY(-y)
+					} else {
+						y = b.Y2ToY(y)
+					}
+				} else if m.spec.YAxis.Reverse {
+					y = -y
 				}
-				x := float64(len(b.labels)) * float64(centers[int(p.X.(float64))]) / float64(max(1, b.GraphWidth()-1))
+				x := float64(len(b.labels)) * float64(centers[cIdx]) / float64(max(1, b.GraphWidth()-1))
+				if cp, ok := b.PointCell(canvas.Float64Point{X: x, Y: y}); ok {
+					add(cp, i)
+				}
+			case *timeserieslinechart.Model:
+				ser := m.spec.Data.Series[v.Series]
+				p := ser.Values[v.Point]
+				t, ok := PointTime(PointX(p, v.Point, m.spec.Data.XAxisData))
+				if !ok {
+					continue
+				}
+				x := float64(t.UnixMilli()) / 1e3
+				y := p.Y
+				if ser.YAxis == YAxisRight {
+					if m.spec.Y2Axis != nil && m.spec.Y2Axis.Reverse {
+						y = b.Y2ToY(-y)
+					} else {
+						y = b.Y2ToY(y)
+					}
+				} else if m.spec.YAxis.Reverse {
+					y = -y
+				}
 				if cp, ok := b.PointCell(canvas.Float64Point{X: x, Y: y}); ok {
 					add(cp, i)
 				}
@@ -385,6 +506,37 @@ func (m *InteractiveModel) draw() error {
 				ny := heatRows
 				for _, cp := range b.CellPoints(heatmap.NewHeatPoint(p.X, float64(ny-1)-p.Y, p.Z)) {
 					add(cp, i)
+				}
+			}
+		}
+	}
+	// On line/timeseries/combo charts, dim unselected Braille line segments when
+	// any mark is selected so selected series stand out clearly.
+	if len(m.selected) > 0 && (m.spec.Type == ChartTypeLine || m.spec.Type == ChartTypeTimeSeries || IsCategoricalCombo(m.spec)) {
+		activeSeries := map[int]bool{}
+		for _, v := range m.marks {
+			if m.selected[v.ID] && v.Series >= 0 {
+				activeSeries[v.Series] = true
+			}
+		}
+		activeColors := map[color.Color]bool{}
+		for idx := range activeSeries {
+			if idx < len(m.spec.Data.Series) {
+				fg := seriesStyle(m.spec.Data.Series[idx], idx, m.spec.Theme).GetForeground()
+				if fg != nil {
+					activeColors[fg] = true
+				}
+			}
+		}
+		for y := 0; y < c.Height(); y++ {
+			for x := 0; x < c.Width(); x++ {
+				p := canvas.Point{X: x, Y: y}
+				cell := c.Cell(p)
+				if cell.Rune >= runes.BrailleBlockOffset && cell.Rune <= runes.BrailleBlockOffset+0xff {
+					fg := cell.Style.GetForeground()
+					if fg == nil || !activeColors[fg] {
+						c.SetCellStyle(p, cell.Style.Faint(true))
+					}
 				}
 			}
 		}

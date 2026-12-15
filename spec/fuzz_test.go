@@ -61,6 +61,12 @@ func FuzzSpecValidateAndBuild(f *testing.F) {
 					s.Heat.Matrix[i] = s.Heat.Matrix[i][:16]
 				}
 			}
+			if len(s.Heat.Breaks) > 32 {
+				s.Heat.Breaks = s.Heat.Breaks[:32]
+			}
+		}
+		if len(s.References) > 32 {
+			s.References = s.References[:32]
 		}
 
 		valErr := s.Validate()

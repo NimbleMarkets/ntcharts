@@ -1,5 +1,11 @@
 # CHANGELOG
 
+## v2.11.0 (unreleased)
+
+ * feat(spec): Add range, floating-base, dumbbell, and summary-whisker bars (`DataPoint.Y0`, `Low`, `Mid`, `High`, `StartSymbol`, `EndSymbol`, `spec.IsRangeBar`, `*spec.RangeBarModel`) for vertical and horizontal Waterfall, Gantt, Ranged Dot, and Boxplot charts.
+ * feat(spec): Add numeric X pins (`XAxis.Min`, `XAxis.Max`), linear axis reversal (`XAxis.Reverse`, `YAxis.Reverse`), axis and tick-label visibility (`Show`, `ShowLabels`), line vertex symbols (`Series.Symbol` on `ChartTypeLine`), `LegendSeriesEnd` (`"series-end"`), plot-wide and per-category reference rules/targets (`Spec.References`), and stepped heatmap colour classes (`HeatData.Breaks`).
+ * feat(spec): Expand `spec.BuildInteractive` to support `ChartTypeLine` (numeric and categorical), `ChartTypeTimeSeries`, categorical `ComboModel`, and `RangeBarModel`, dimming unselected Braille series when marks are selected.
+
 ## v2.10.0 (2026-12-14)
 
  * feat(spec): Styling a host can ask for. Each option is off by default, and a spec that sets none of them draws as before:

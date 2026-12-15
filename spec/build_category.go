@@ -5,6 +5,7 @@ package spec
 import (
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 
 	tea "charm.land/bubbletea/v2"
@@ -55,6 +56,9 @@ func buildCategorical(s Spec) (*CategoricalModel, error) {
 	if len(labels) == 0 {
 		return nil, fmt.Errorf("spec: categorical chart requires category labels")
 	}
+	if s.XAxis.Reverse {
+		slices.Reverse(labels)
+	}
 	indexes := map[string]int{}
 	for i, label := range labels {
 		if _, ok := indexes[label]; ok {
@@ -66,6 +70,15 @@ func buildCategorical(s Spec) (*CategoricalModel, error) {
 	data.XAxis = s.XAxis
 	data.XAxis.Type = XAxisValue
 	data.XAxis.Labels = nil
+	data.XAxis.Min = nil
+	data.XAxis.Max = nil
+	data.XAxis.Reverse = false
+	if s.XAxis.Reverse && len(data.XAxis.TickLabels) > 0 {
+		ticks := make([]string, len(labels))
+		copy(ticks, data.XAxis.TickLabels)
+		slices.Reverse(ticks)
+		data.XAxis.TickLabels = ticks
+	}
 	data.XAxis.Format = Format{}
 	data.Data = Data{Series: make([]Series, len(s.Data.Series))}
 	for i, ser := range s.Data.Series {
@@ -159,19 +172,28 @@ func (m *CategoricalModel) Draw() {
 	}
 	m.DrawXYAxisAndLabel()
 	centers := categoryCenters(w, len(m.labels))
-	if ticks := m.data.XAxis.TickLabels; len(ticks) > 0 {
-		drawTickLabels(&m.Model, ticks, centers)
-	} else {
-		drawCategoryLabels(&m.Model, m.labels, centers)
+	if axisLabelsShown(m.data.XAxis.Show, m.data.XAxis.ShowLabels) && m.XStep() > 0 {
+		if ticks := m.data.XAxis.TickLabels; len(ticks) > 0 {
+			drawTickLabels(&m.Model, ticks, centers)
+		} else {
+			drawCategoryLabels(&m.Model, m.labels, centers)
+		}
 	}
 	if m.data.Options.ZeroLine && m.ViewMinY() < 0 && m.ViewMaxY() > 0 {
 		drawZeroLine(&m.Model, 0, float64(len(m.labels)))
 	}
+	drawLineReferences(&m.Model, m.data, m.labels, centers, false, false)
 	for i, ser := range m.data.Data.Series {
 		style := seriesStyle(ser, i, m.data.Theme)
 		y := func(v float64) float64 {
 			if ser.YAxis == YAxisRight {
+				if m.data.Y2Axis != nil && m.data.Y2Axis.Reverse {
+					return m.Y2ToY(-v)
+				}
 				return m.Y2ToY(v)
+			}
+			if m.data.YAxis.Reverse {
+				return -v
 			}
 			return v
 		}
@@ -211,6 +233,19 @@ func (m *CategoricalModel) Draw() {
 				g.Set(p)
 			}
 		}
-		graph.DrawBraillePatterns(&m.Canvas, canvas.Point{X: m.Origin().X + 1, Y: 0}, g.BraillePatterns(), style)
+		startX := 0
+		if m.YStep() > 0 {
+			startX = m.Origin().X + 1
+		}
+		graph.DrawBraillePatterns(&m.Canvas, canvas.Point{X: startX, Y: 0}, g.BraillePatterns(), style)
+		if ser.Symbol != "" {
+			sym := seriesSymbol(ser)
+			for _, p := range ser.Values {
+				center := centers[int(p.X.(float64))]
+				x := float64(len(m.labels)) * float64(center) / float64(max(1, w-1))
+				m.DrawRuneWithStyle(canvas.Float64Point{X: x, Y: y(p.Y)}, sym, style)
+			}
+		}
 	}
+	drawLineReferences(&m.Model, m.data, m.labels, centers, false, true)
 }

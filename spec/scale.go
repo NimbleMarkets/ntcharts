@@ -19,14 +19,18 @@ import (
 // Drawing those charts linearly would misrepresent the data.
 func checkScaleSupport(s Spec) error {
 	axes := []struct {
-		name string
-		log  bool
+		name    string
+		log     bool
+		reverse bool
 	}{
-		{"x_axis", s.XAxis.Scale == ScaleLog},
-		{"y_axis", s.YAxis.Scale == ScaleLog},
-		{"y2_axis", s.Y2Axis != nil && s.Y2Axis.Scale == ScaleLog},
+		{"x_axis", s.XAxis.Scale == ScaleLog, s.XAxis.Reverse},
+		{"y_axis", s.YAxis.Scale == ScaleLog, s.YAxis.Reverse},
+		{"y2_axis", s.Y2Axis != nil && s.Y2Axis.Scale == ScaleLog, s.Y2Axis != nil && s.Y2Axis.Reverse},
 	}
 	for _, axis := range axes {
+		if axis.log && axis.reverse {
+			return fmt.Errorf("spec: %s reverse is not supported with scale %q", axis.name, ScaleLog)
+		}
 		if !axis.log {
 			continue
 		}
@@ -163,6 +167,39 @@ func resolveLogYRange(a yAxisRef, min, max float64, ok bool) (float64, float64, 
 	}
 	if min == max && axis.Min != nil && axis.Max != nil {
 		return 0, 0, fmt.Errorf("spec: %s min and max must differ", a.name)
+	}
+	min, max = logRange(min, max, axis.Min != nil, axis.Max != nil)
+	return min, max, nil
+}
+
+// resolveLogXRange is resolveLogYRange for a numeric log X axis.
+func resolveLogXRange(axis XAxis, min, max float64, ok bool) (float64, float64, error) {
+	if axis.Min != nil && !logOK(*axis.Min) {
+		return 0, 0, fmt.Errorf("spec: x_axis scale %q requires a positive finite min; got %v", ScaleLog, *axis.Min)
+	}
+	if axis.Max != nil && !logOK(*axis.Max) {
+		return 0, 0, fmt.Errorf("spec: x_axis scale %q requires a positive finite max; got %v", ScaleLog, *axis.Max)
+	}
+	if !ok {
+		min, max = 1, 10
+		switch {
+		case axis.Min != nil:
+			max = *axis.Min * 10
+		case axis.Max != nil:
+			min = *axis.Max / 10
+		}
+	}
+	if axis.Min != nil {
+		min = *axis.Min
+	}
+	if axis.Max != nil {
+		max = *axis.Max
+	}
+	if min > max {
+		return 0, 0, fmt.Errorf("spec: x_axis min %v exceeds max %v", min, max)
+	}
+	if min == max && axis.Min != nil && axis.Max != nil {
+		return 0, 0, fmt.Errorf("spec: x_axis min and max must differ")
 	}
 	min, max = logRange(min, max, axis.Min != nil, axis.Max != nil)
 	return min, max, nil

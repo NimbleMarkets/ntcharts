@@ -70,6 +70,9 @@ func Build(s Spec) (any, error) {
 	}
 	switch s.Type {
 	case ChartTypeBar:
+		if IsRangeBar(s) {
+			return buildRangeBar(s)
+		}
 		return buildBar(s)
 	case ChartTypeTimeSeries:
 		return buildTimeSeries(s)
@@ -151,15 +154,23 @@ func buildBar(s Spec) (*barchart.Model, error) {
 	// its category as its Label, which hit-testing (BarDataFromPoint)
 	// returns.
 	display := labels
-	if len(s.XAxis.TickLabels) > 0 {
+	customAxisLabels := false
+	if !axisLabelsShown(s.XAxis.Show, s.XAxis.ShowLabels) {
+		display = make([]string, len(labels))
+		customAxisLabels = true
+	} else if len(s.XAxis.TickLabels) > 0 {
 		display = make([]string, len(labels))
 		copy(display, s.XAxis.TickLabels)
+		customAxisLabels = true
 	}
 
 	if s.YAxis.Min != nil && s.YAxis.Max != nil && *s.YAxis.Min > *s.YAxis.Max {
 		return nil, fmt.Errorf("spec: y_axis min %v exceeds max %v", *s.YAxis.Min, *s.YAxis.Max)
 	}
 	opts := []barchart.Option{barchart.WithDataSet(data)}
+	if !axisShown(s.XAxis.Show) {
+		opts = append(opts, barchart.WithNoAxis())
+	}
 	// Each pin goes straight to the model; an unset bound stays under the
 	// model's own auto-scaling, which already tracks negative values.
 	if s.YAxis.Min != nil {
@@ -168,7 +179,7 @@ func buildBar(s Spec) (*barchart.Model, error) {
 	if s.YAxis.Max != nil {
 		opts = append(opts, barchart.WithMaxValue(*s.YAxis.Max))
 	}
-	if len(s.XAxis.TickLabels) > 0 {
+	if customAxisLabels {
 		opts = append(opts, barchart.WithAxisLabels(display))
 	}
 	horizontal := s.Options.Orientation == OrientationHorizontal
@@ -185,7 +196,18 @@ func buildBar(s Spec) (*barchart.Model, error) {
 	}
 
 	m := barchart.New(s.Width, s.Height, opts...)
+	for _, ref := range s.References {
+		if ref.Axis == "" || ref.Axis == ReferenceAxisY {
+			if s.YAxis.Max == nil && ref.Value > m.MaxValue() {
+				m.SetMax(ref.Value)
+			}
+			if s.YAxis.Min == nil && ref.Value < m.MinValue() {
+				m.SetMin(ref.Value)
+			}
+		}
+	}
 	m.Draw()
+	drawBarReferences(&m, s, labels)
 	return &m, nil
 }
 
@@ -533,13 +555,23 @@ func buildLineWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 			return linechart.Model{}, rawYRanges{}, e
 		}
 		minY, maxY, err = resolveLogYRange(leftAxis(s), lo, hi, ok)
-	} else if s.YAxis.Min != nil || s.YAxis.Max != nil {
-		minY, maxY, err = resolveYRange(leftAxis(s))
-	} else if lo, hi, ok := yBounds(leftAxis(s).series); ok {
-		minY, maxY = math.Min(minY, lo), math.Max(maxY, hi)
+	} else {
+		lo, hi, ok := yBounds(leftAxis(s).series)
+		lo, hi, ok = widenRangeWithRefs(s.References, ReferenceAxisY, s.YAxis.Min != nil, s.YAxis.Max != nil, lo, hi, ok)
+		if s.YAxis.Min != nil || s.YAxis.Max != nil {
+			if !ok {
+				lo, hi = 0, 0
+			}
+			minY, maxY, err = resolvePinnedYRange(leftAxis(s), lo, hi)
+		} else if ok {
+			minY, maxY = math.Min(minY, lo), math.Max(maxY, hi)
+		}
 	}
 	if err != nil {
 		return linechart.Model{}, rawYRanges{}, err
+	}
+	if s.YAxis.Reverse {
+		minY, maxY = -maxY, -minY
 	}
 	var y2 *linechart.Axis
 	if s.Y2Axis != nil {
@@ -559,7 +591,13 @@ func buildLineWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 		if err != nil {
 			return linechart.Model{}, rawYRanges{}, err
 		}
+		if a.axis.Reverse {
+			minY2, maxY2 = -maxY2, -minY2
+		}
 		axis := newY2Axis(s, a, minY2, maxY2)
+		if a.axis.Reverse {
+			axis.LabelFormatter = reverseFormatter(axis.LabelFormatter)
+		}
 		y2 = &axis
 	}
 	if logX {
@@ -567,16 +605,30 @@ func buildLineWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 		if e != nil {
 			return linechart.Model{}, rawYRanges{}, e
 		}
-		if !ok {
-			lo, hi = 1, 10
+		minX, maxX, err = resolveLogXRange(s.XAxis, lo, hi, ok)
+		if err != nil {
+			return linechart.Model{}, rawYRanges{}, err
 		}
-		minX, maxX = logRange(lo, hi, false, false)
 	} else {
+		loX, hiX := math.Inf(1), math.Inf(-1)
 		for _, ser := range s.Data.Series {
 			for j, p := range ser.Values {
 				x := resolveXFloat(s, p, j)
-				minX, maxX = math.Min(minX, x), math.Max(maxX, x)
+				loX, hiX = math.Min(loX, x), math.Max(hiX, x)
 			}
+		}
+		okX := !math.IsInf(loX, 1)
+		loX, hiX, okX = widenRangeWithRefs(s.References, ReferenceAxisX, s.XAxis.Min != nil, s.XAxis.Max != nil, loX, hiX, okX)
+		if s.XAxis.Min != nil || s.XAxis.Max != nil {
+			minX, maxX, err = resolvePinnedXRange(s.XAxis, loX, hiX, okX)
+			if err != nil {
+				return linechart.Model{}, rawYRanges{}, err
+			}
+		} else if okX {
+			minX, maxX = math.Min(minX, loX), math.Max(maxX, hiX)
+		}
+		if s.XAxis.Reverse {
+			minX, maxX = -maxX, -minX
 		}
 	}
 	var opts []linechart.Option
@@ -586,10 +638,18 @@ func buildLineWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 	if logY {
 		opts = append(opts, linechart.WithYScale(linechart.ScaleLog))
 	}
-	if xf := axisLabelFormatter(s.XAxis.Format, s.XAxis.Scale); xf != nil {
+	xf := axisLabelFormatter(s.XAxis.Format, s.XAxis.Scale)
+	if s.XAxis.Reverse {
+		xf = reverseFormatter(xf)
+	}
+	if xf != nil {
 		opts = append(opts, linechart.WithXLabelFormatter(xf))
 	}
-	if yf := axisLabelFormatter(s.YAxis.Format, s.YAxis.Scale); yf != nil {
+	yf := axisLabelFormatter(s.YAxis.Format, s.YAxis.Scale)
+	if s.YAxis.Reverse {
+		yf = reverseFormatter(yf)
+	}
+	if yf != nil {
 		opts = append(opts, linechart.WithYLabelFormatter(yf))
 	}
 	if y2 != nil {
@@ -603,6 +663,7 @@ func buildLineWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 		raw.min2, raw.max2 = y2.Min, y2.Max
 	}
 	m := linechart.New(s.Width, s.Height, minX, maxX, minY, maxY, opts...)
+	applyLineAxisVisibility(&m, s.XAxis, s.YAxis)
 	minY, maxY = niceYRange(s, &m, logY, minY, maxY)
 	if err := checkGraphSize(m); err != nil {
 		return linechart.Model{}, rawYRanges{}, err
@@ -611,22 +672,44 @@ func buildLineWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 	if s.Options.ZeroLine && !logY && minY < 0 && maxY > 0 {
 		drawZeroLine(&m, minX, maxX)
 	}
+	drawLineReferences(&m, s, nil, nil, false, false)
+	xVal := func(v float64) float64 {
+		if s.XAxis.Reverse {
+			return -v
+		}
+		return v
+	}
 	for i, ser := range s.Data.Series {
 		style := seriesStyle(ser, i, s.Theme)
-		y := func(v float64) float64 { return v }
-		if ser.YAxis == YAxisRight {
-			y = m.Y2ToY
+		y := func(v float64) float64 {
+			if ser.YAxis == YAxisRight {
+				if s.Y2Axis != nil && s.Y2Axis.Reverse {
+					return m.Y2ToY(-v)
+				}
+				return m.Y2ToY(v)
+			}
+			if s.YAxis.Reverse {
+				return -v
+			}
+			return v
 		}
 		for j, p := range ser.Values {
-			from := canvas.Float64Point{X: resolveXFloat(s, p, j), Y: y(p.Y)}
+			from := canvas.Float64Point{X: xVal(resolveXFloat(s, p, j)), Y: y(p.Y)}
 			to := from // a singleton or final point still gets a braille dot
 			if j+1 < len(ser.Values) {
 				next := ser.Values[j+1]
-				to = canvas.Float64Point{X: resolveXFloat(s, next, j+1), Y: y(next.Y)}
+				to = canvas.Float64Point{X: xVal(resolveXFloat(s, next, j+1)), Y: y(next.Y)}
 			}
 			m.DrawBrailleLineWithStyle(from, to, style)
 		}
+		if ser.Symbol != "" {
+			sym := seriesSymbol(ser)
+			for j, p := range ser.Values {
+				m.DrawRuneWithStyle(canvas.Float64Point{X: xVal(resolveXFloat(s, p, j)), Y: y(p.Y)}, sym, style)
+			}
+		}
 	}
+	drawLineReferences(&m, s, nil, nil, false, true)
 	return m, raw, nil
 }
 
@@ -686,6 +769,9 @@ func buildScatterWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 		return linechart.Model{}, rawYRanges{}, fmt.Errorf("spec: scatter requires at least one data point")
 	}
 	okY := !math.IsInf(minY, 1)
+	if !logY {
+		minY, maxY, okY = widenRangeWithRefs(s.References, ReferenceAxisY, s.YAxis.Min != nil, s.YAxis.Max != nil, minY, maxY, okY)
+	}
 	if !okY { // no left-hand points
 		minY, maxY = 0, 0
 	}
@@ -697,6 +783,9 @@ func buildScatterWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 	}
 	if err != nil {
 		return linechart.Model{}, rawYRanges{}, err
+	}
+	if s.YAxis.Reverse {
+		minY, maxY = -maxY, -minY
 	}
 	var y2 *linechart.Axis
 	if s.Y2Axis != nil {
@@ -714,13 +803,33 @@ func buildScatterWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 		if e != nil {
 			return linechart.Model{}, rawYRanges{}, e
 		}
+		if a.axis.Reverse {
+			minY2, maxY2 = -maxY2, -minY2
+		}
 		axis := newY2Axis(s, a, minY2, maxY2)
+		if a.axis.Reverse {
+			axis.LabelFormatter = reverseFormatter(axis.LabelFormatter)
+		}
 		y2 = &axis
 	}
 	if logX {
-		minX, maxX = logRange(minX, maxX, false, false)
-	} else if minX == maxX {
-		minX, maxX = minX-1, maxX+1
+		minX, maxX, err = resolveLogXRange(s.XAxis, minX, maxX, true)
+		if err != nil {
+			return linechart.Model{}, rawYRanges{}, err
+		}
+	} else {
+		minX, maxX, _ = widenRangeWithRefs(s.References, ReferenceAxisX, s.XAxis.Min != nil, s.XAxis.Max != nil, minX, maxX, true)
+		if s.XAxis.Min != nil || s.XAxis.Max != nil {
+			minX, maxX, err = resolvePinnedXRange(s.XAxis, minX, maxX, true)
+			if err != nil {
+				return linechart.Model{}, rawYRanges{}, err
+			}
+		} else if minX == maxX {
+			minX, maxX = minX-1, maxX+1
+		}
+		if s.XAxis.Reverse {
+			minX, maxX = -maxX, -minX
+		}
 	}
 	var opts []linechart.Option
 	if logX {
@@ -729,10 +838,18 @@ func buildScatterWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 	if logY {
 		opts = append(opts, linechart.WithYScale(linechart.ScaleLog))
 	}
-	if xf := axisLabelFormatter(s.XAxis.Format, s.XAxis.Scale); xf != nil {
+	xf := axisLabelFormatter(s.XAxis.Format, s.XAxis.Scale)
+	if s.XAxis.Reverse {
+		xf = reverseFormatter(xf)
+	}
+	if xf != nil {
 		opts = append(opts, linechart.WithXLabelFormatter(xf))
 	}
-	if yf := axisLabelFormatter(s.YAxis.Format, s.YAxis.Scale); yf != nil {
+	yf := axisLabelFormatter(s.YAxis.Format, s.YAxis.Scale)
+	if s.YAxis.Reverse {
+		yf = reverseFormatter(yf)
+	}
+	if yf != nil {
 		opts = append(opts, linechart.WithYLabelFormatter(yf))
 	}
 	if y2 != nil {
@@ -746,6 +863,7 @@ func buildScatterWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 		raw.min2, raw.max2 = y2.Min, y2.Max
 	}
 	m := linechart.New(s.Width, s.Height, minX, maxX, minY, maxY, opts...)
+	applyLineAxisVisibility(&m, s.XAxis, s.YAxis)
 	minY, maxY = niceYRange(s, &m, logY, minY, maxY)
 	if err := checkGraphSize(m); err != nil {
 		return linechart.Model{}, rawYRanges{}, err
@@ -754,13 +872,24 @@ func buildScatterWithRaw(s Spec) (linechart.Model, rawYRanges, error) {
 	if s.Options.ZeroLine && !logY && minY < 0 && maxY > 0 {
 		drawZeroLine(&m, minX, maxX)
 	}
+	drawLineReferences(&m, s, nil, nil, false, false)
 	for _, p := range pts {
-		y := p.y
-		if p.right {
-			y = m.Y2ToY(y)
+		x, y := p.x, p.y
+		if s.XAxis.Reverse {
+			x = -x
 		}
-		m.DrawRuneWithStyle(canvas.Float64Point{X: p.x, Y: y}, p.symbol, p.style)
+		if p.right {
+			if s.Y2Axis != nil && s.Y2Axis.Reverse {
+				y = m.Y2ToY(-y)
+			} else {
+				y = m.Y2ToY(y)
+			}
+		} else if s.YAxis.Reverse {
+			y = -y
+		}
+		m.DrawRuneWithStyle(canvas.Float64Point{X: x, Y: y}, p.symbol, p.style)
 	}
+	drawLineReferences(&m, s, nil, nil, false, true)
 	return m, raw, nil
 }
 
@@ -816,9 +945,16 @@ func buildTimeSeries(s Spec) (*timeserieslinechart.Model, error) {
 		if err != nil {
 			return nil, err
 		}
+		if s.YAxis.Reverse {
+			minY, maxY = -maxY, -minY
+		}
 		opts = append(opts, timeserieslinechart.WithYRange(minY, maxY))
 	}
-	if yf := axisLabelFormatter(s.YAxis.Format, s.YAxis.Scale); yf != nil {
+	yf := axisLabelFormatter(s.YAxis.Format, s.YAxis.Scale)
+	if s.YAxis.Reverse {
+		yf = reverseFormatter(yf)
+	}
+	if yf != nil {
 		opts = append(opts, timeserieslinechart.WithYLabelFormatter(yf))
 	}
 	if s.Y2Axis != nil {
@@ -839,9 +975,15 @@ func buildTimeSeries(s Spec) (*timeserieslinechart.Model, error) {
 				return nil, err
 			}
 		}
+		if a.axis.Reverse {
+			minY2, maxY2 = -maxY2, -minY2
+		}
 		axis := newY2Axis(s, a, minY2, maxY2)
-		axis.AutoMin = !logY2 && a.axis.Min == nil
-		axis.AutoMax = !logY2 && a.axis.Max == nil
+		if a.axis.Reverse {
+			axis.LabelFormatter = reverseFormatter(axis.LabelFormatter)
+		}
+		axis.AutoMin = !logY2 && (a.axis.Reverse && a.axis.Max == nil || !a.axis.Reverse && a.axis.Min == nil)
+		axis.AutoMax = !logY2 && (a.axis.Reverse && a.axis.Min == nil || !a.axis.Reverse && a.axis.Max == nil)
 		opts = append(opts, timeserieslinechart.WithY2Axis(axis))
 	}
 	// Only kind == "time" X formats apply to a timeseries X axis; other
@@ -862,30 +1004,65 @@ func buildTimeSeries(s Spec) (*timeserieslinechart.Model, error) {
 	}
 
 	m := timeserieslinechart.New(s.Width, s.Height, opts...)
-	m.AutoMinY = !logY && s.YAxis.Min == nil
-	m.AutoMaxY = !logY && s.YAxis.Max == nil
+	m.AutoMinY = !logY && (s.YAxis.Reverse && s.YAxis.Max == nil || !s.YAxis.Reverse && s.YAxis.Min == nil)
+	m.AutoMaxY = !logY && (s.YAxis.Reverse && s.YAxis.Min == nil || !s.YAxis.Reverse && s.YAxis.Max == nil)
 
 	for i, ser := range s.Data.Series {
 		name := ser.Name
-		if ser.YAxis == YAxisRight {
+		right := ser.YAxis == YAxisRight
+		if right {
 			m.SetDataSetYAxis(name, linechart.YAxisRight)
 		}
 		m.SetDataSetStyle(name, seriesStyle(ser, i, s.Theme))
+		rev := (!right && s.YAxis.Reverse) || (right && s.Y2Axis != nil && s.Y2Axis.Reverse)
 
 		for j, p := range ser.Values {
 			t, ok := PointTime(PointX(p, j, s.Data.XAxisData))
 			if !ok {
 				continue
 			}
-			m.PushDataSet(name, timeserieslinechart.TimePoint{Time: t, Value: p.Y})
+			val := p.Y
+			if rev {
+				val = -val
+			}
+			m.PushDataSet(name, timeserieslinechart.TimePoint{Time: t, Value: val})
+		}
+	}
+	if !logY {
+		for _, ref := range s.References {
+			ax := ref.Axis
+			if ax == "" || ax == ReferenceAxisY {
+				rv := ref.Value
+				if s.YAxis.Reverse {
+					rv = -rv
+				}
+				lo, hi := m.MinY(), m.MaxY()
+				changed := false
+				if m.AutoMinY && rv < lo {
+					lo, changed = rv, true
+				}
+				if m.AutoMaxY && rv > hi {
+					hi, changed = rv, true
+				}
+				if changed {
+					m.SetYRange(lo, hi)
+					m.SetViewYRange(lo, hi)
+				}
+			}
 		}
 	}
 
+	applyLineAxisVisibility(&m.Model, s.XAxis, s.YAxis)
 	niceTimeY(s, &m, logY)
 	if err := checkGraphSize(m.Model); err != nil {
 		return nil, err
 	}
 	m.DrawBrailleAll()
+	if s.Options.ZeroLine && !logY && m.ViewMinY() < 0 && m.ViewMaxY() > 0 {
+		drawLineReferences(&m.Model, Spec{References: []Reference{{Axis: ReferenceAxisY, Value: 0}}}, nil, nil, true, false)
+	}
+	drawLineReferences(&m.Model, s, nil, nil, true, false)
+	drawLineReferences(&m.Model, s, nil, nil, true, true)
 	return &m, nil
 }
 
@@ -974,45 +1151,58 @@ func buildHeatmap(s Spec) (any, error) {
 		return nil, fmt.Errorf("spec: heatmap requires Heat data (cells or matrix)")
 	}
 	var opts []heatmap.Option
-	cs, err := gradientScale(s.Theme.Gradient)
-	if err != nil {
-		return nil, err
-	}
-	if cs != nil {
-		opts = append(opts, heatmap.WithColorScale(cs))
-	}
-	if s.Heat.MinValue != nil || s.Heat.MaxValue != nil {
-		minValue, maxValue := math.Inf(1), math.Inf(-1)
-		observe := func(v float64) {
-			minValue = math.Min(minValue, v)
-			maxValue = math.Max(maxValue, v)
+	breaks := s.Heat.Breaks
+	if len(breaks) > 0 {
+		nClasses := len(breaks) + 1
+		cs, err := steppedHeatScale(s.Theme.Gradient, nClasses)
+		if err != nil {
+			return nil, err
 		}
-		if len(s.Heat.Matrix) > 0 {
-			for _, row := range s.Heat.Matrix {
-				for _, v := range row {
-					observe(v)
+		if cs != nil {
+			opts = append(opts, heatmap.WithColorScale(cs))
+		}
+		opts = append(opts, heatmap.WithValueRange(0, float64(nClasses)))
+	} else {
+		cs, err := gradientScale(s.Theme.Gradient)
+		if err != nil {
+			return nil, err
+		}
+		if cs != nil {
+			opts = append(opts, heatmap.WithColorScale(cs))
+		}
+		if s.Heat.MinValue != nil || s.Heat.MaxValue != nil {
+			minValue, maxValue := math.Inf(1), math.Inf(-1)
+			observe := func(v float64) {
+				minValue = math.Min(minValue, v)
+				maxValue = math.Max(maxValue, v)
+			}
+			if len(s.Heat.Matrix) > 0 {
+				for _, row := range s.Heat.Matrix {
+					for _, v := range row {
+						observe(v)
+					}
+				}
+			} else {
+				for _, cell := range s.Heat.Cells {
+					observe(cell.Z)
 				}
 			}
-		} else {
-			for _, cell := range s.Heat.Cells {
-				observe(cell.Z)
+			if math.IsInf(minValue, 1) {
+				return nil, fmt.Errorf("spec: heatmap requires at least one cell")
 			}
+			if s.Heat.MinValue != nil {
+				minValue = *s.Heat.MinValue
+			}
+			if s.Heat.MaxValue != nil {
+				maxValue = *s.Heat.MaxValue
+			}
+			if minValue > maxValue {
+				return nil, fmt.Errorf("spec: heat min_value %v exceeds max_value %v", minValue, maxValue)
+			}
+			opts = append(opts, heatmap.WithValueRange(minValue, maxValue))
+		} else {
+			opts = append(opts, heatmap.WithAutoValueRange())
 		}
-		if math.IsInf(minValue, 1) {
-			return nil, fmt.Errorf("spec: heatmap requires at least one cell")
-		}
-		if s.Heat.MinValue != nil {
-			minValue = *s.Heat.MinValue
-		}
-		if s.Heat.MaxValue != nil {
-			maxValue = *s.Heat.MaxValue
-		}
-		if minValue > maxValue {
-			return nil, fmt.Errorf("spec: heat min_value %v exceeds max_value %v", minValue, maxValue)
-		}
-		opts = append(opts, heatmap.WithValueRange(minValue, maxValue))
-	} else {
-		opts = append(opts, heatmap.WithAutoValueRange())
 	}
 	// The cells form an index grid, drawn as filled blocks that tile the plot.
 	// Cell (x, y) is column x and row y, with row 0 first: the topmost row,
@@ -1037,24 +1227,34 @@ func buildHeatmap(s Spec) (any, error) {
 	}
 	opts = append(opts, heatmap.WithCellSize(1, 1))
 	m := heatmap.New(s.Width, s.Height, opts...)
-	if len(s.XAxis.Labels) == 0 {
+	showX := axisLabelsShown(s.XAxis.Show, s.XAxis.ShowLabels) && len(s.XAxis.Labels) > 0
+	showY := axisLabelsShown(s.YAxis.Show, s.YAxis.ShowLabels) && len(s.YAxis.Labels) > 0
+	if !showX {
 		m.SetXStep(0) // no column labels: no rows reserved for them
 	}
-	if len(s.YAxis.Labels) == 0 {
+	if !showY {
 		m.SetYStep(0) // no row labels: no margin reserved for them
 	}
 	xLabels := make([]string, nx)
-	copy(xLabels, s.XAxis.Labels)
+	if showX {
+		copy(xLabels, s.XAxis.Labels)
+	}
 	yLabels := make([]string, ny)
-	for j := range yLabels {
-		if i := ny - 1 - j; i < len(s.YAxis.Labels) {
-			yLabels[j] = s.YAxis.Labels[i]
+	if showY {
+		for j := range yLabels {
+			if i := ny - 1 - j; i < len(s.YAxis.Labels) {
+				yLabels[j] = s.YAxis.Labels[i]
+			}
 		}
 	}
 	m.SetXLabels(xLabels)
 	m.SetYLabels(yLabels)
 	for _, c := range cells {
-		m.Push(heatmap.NewHeatPoint(c.X, float64(ny-1)-c.Y, c.Z))
+		z := c.Z
+		if len(breaks) > 0 {
+			z = float64(heatClassIndex(c.Z, breaks)) + 0.5
+		}
+		m.Push(heatmap.NewHeatPoint(c.X, float64(ny-1)-c.Y, z))
 	}
 	m.Draw()
 	return &m, nil
