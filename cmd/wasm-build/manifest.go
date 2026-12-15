@@ -36,6 +36,14 @@ func (d Demo) BlurbHTML() template.HTML { return template.HTML(d.Blurb) }
 // step with the setup-tinygo version in .github/workflows/pages.yml.
 const tinygoVersion = "0.45.0"
 
+// tinygoMaxGoMinor and tinygoGoToolchain select a compatible Go 1.26
+// toolchain via GOTOOLCHAIN when the host's ambient `go` is Go 1.27+,
+// since TinyGo 0.45.0 supports Go up to 1.26.x.
+const (
+	tinygoMaxGoMinor  = 26
+	tinygoGoToolchain = "go1.26.11"
+)
+
 // tinygoBuildFlags are the TinyGo flags used for every browser demo: speed
 // optimization, no debug info, and the Boehm collector, since TinyGo's
 // default collector stalls the page. They appear both in the site build and
@@ -57,7 +65,7 @@ func (d Demo) RunLabel() string {
 func (d Demo) RunCommand() string {
 	if d.TinyGo() {
 		return "git clone https://github.com/NimbleMarkets/ntcharts && cd ntcharts\n" +
-			"tinygo build " + strings.Join(tinygoBuildFlags, " ") +
+			"GOTOOLCHAIN=" + tinygoGoToolchain + " tinygo build " + strings.Join(tinygoBuildFlags, " ") +
 			" -o app.wasm " + d.Source
 	}
 	source := strings.TrimPrefix(d.Source, "./examples/")

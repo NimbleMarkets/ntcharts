@@ -22,3 +22,23 @@ func TestBuildCommandPerToolchain(t *testing.T) {
 		t.Errorf("tinygo: %s %v", name, args)
 	}
 }
+
+func TestTinygoToolchainOverride(t *testing.T) {
+	cases := []struct {
+		goVer, gotoolchain, want string
+	}{
+		{"go1.26.8", "", ""},
+		{"go1.26.11", "auto", ""},
+		{"go1.27.0", "", tinygoGoToolchain},
+		{"go1.27.5", "auto", tinygoGoToolchain},
+		{"go1.28rc1", "", tinygoGoToolchain},
+		{"go1.27.5", "go1.26.10", ""},
+		{"go1.27.5", "local", ""},
+		{"devel", "", ""},
+	}
+	for _, tc := range cases {
+		if got := tinygoToolchainOverride(tc.goVer, tc.gotoolchain); got != tc.want {
+			t.Errorf("tinygoToolchainOverride(%q, %q) = %q, want %q", tc.goVer, tc.gotoolchain, got, tc.want)
+		}
+	}
+}
