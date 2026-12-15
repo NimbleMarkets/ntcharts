@@ -58,10 +58,43 @@ func TestSharedMemoryFrame(t *testing.T) {
 	if m.Update(f) == nil {
 		t.Fatal("valid frame dropped")
 	}
-	// The terminal consumes the entry synchronously when it sees the APC.
+	// The terminal deletes the entry when its output poll parses the APC.
 	r.Call("delete", name)
 	if err := f.sharedMemory.Unlink(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestSharedMemorySubmittedFrameSurvivesNextEncodeUntilConsumed(t *testing.T) {
+	r := shmTestRegistry(t)
+	m := shmTestModel()
+	defer func() { _ = m.SetImage(nil) }()
+
+	first := m.renderCmd()().(KittyFrameMsg)
+	if m.Update(first) == nil {
+		t.Fatal("first frame not submitted")
+	}
+
+	// Next frame encodes before BoobaWasmAdapter polls the first frame's APC.
+	second := m.SetImage(randomNRGBA(2, 2))().(KittyFrameMsg)
+	if !r.Call("has", first.sharedMemory.Name).Bool() || first.sharedMemory.Done() {
+		t.Fatal("submitted frame deleted from registry before terminal poll consumed it")
+	}
+	if !r.Call("has", second.sharedMemory.Name).Bool() {
+		t.Fatal("second frame missing from registry")
+	}
+
+	// Simulate terminal consuming first frame, then third frame superseding unsubmitted second.
+	r.Call("delete", first.sharedMemory.Name)
+	third := m.SetImage(randomNRGBA(2, 2))().(KittyFrameMsg)
+	if !first.sharedMemory.Done() {
+		t.Fatal("consumed first frame not marked done")
+	}
+	if r.Call("has", second.sharedMemory.Name).Bool() || !second.sharedMemory.Done() {
+		t.Fatal("unsubmitted second frame was not unlinked immediately")
+	}
+	if r.Get("size").Int() != 1 || !r.Call("has", third.sharedMemory.Name).Bool() {
+		t.Fatalf("unexpected registry entries: size=%d", r.Get("size").Int())
 	}
 }
 
@@ -98,6 +131,7 @@ func TestSharedMemoryDroppedAndOutOfOrderFrames(t *testing.T) {
 func TestSharedMemoryResizeAndDirectSwitch(t *testing.T) {
 	r := shmTestRegistry(t)
 	m := shmTestModel()
+	defer func() { _ = m.SetImage(nil) }()
 	f := m.renderCmd()().(KittyFrameMsg)
 	m.Update(f)
 	resize := m.SetSize(3, 2)().(KittyFrameMsg)
@@ -108,8 +142,15 @@ func TestSharedMemoryResizeAndDirectSwitch(t *testing.T) {
 	if direct.Medium != KittyMediumDirect || direct.Format != KittyFormatPNG {
 		t.Fatal("switch did not restore PNG")
 	}
-	if r.Get("size").Int() != 0 {
-		t.Fatal("direct switch leaked")
+	if r.Call("has", resize.sharedMemory.Name).Bool() {
+		t.Fatal("unsubmitted resize frame leaked on direct switch")
+	}
+	if !r.Call("has", f.sharedMemory.Name).Bool() {
+		t.Fatal("in-flight submitted frame deleted before terminal consumption")
+	}
+	r.Call("delete", f.sharedMemory.Name)
+	if r.Get("size").Int() != 0 || !f.sharedMemory.Done() {
+		t.Fatal("consumed frame leaked after direct switch")
 	}
 	if !strings.Contains(direct.APC, "f=100") {
 		t.Fatal("wrong direct format")
@@ -140,7 +181,7 @@ func TestSharedMemoryCreationFailureFallsBackToDirect(t *testing.T) {
 	r := shmTestRegistry(t)
 	r.Set("set", js.Global().Get("Function").New("throw new Error('registry unavailable')"))
 	m := shmTestModel()
-	defer m.SetImage(nil)
+	defer func() { _ = m.SetImage(nil) }()
 	f := m.renderCmd()().(KittyFrameMsg)
 	if f.Medium != KittyMediumDirect || f.Format != KittyFormatPNG || f.sharedMemory != nil {
 		t.Fatalf("failed shared-memory creation did not fall back: %+v", f)

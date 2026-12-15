@@ -2,11 +2,14 @@ package picture
 
 import (
 	"image"
+	"image/color"
 	"math/rand/v2"
 	"os"
+	"reflect"
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 )
 
@@ -169,5 +172,52 @@ func TestEnvironmentOverrides(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestUpdateWrapsKittyUploadInSynchronizedOutput(t *testing.T) {
+	origPassthrough := tmuxPassthroughEnabled.Load()
+	origKittyCap := KittySupported()
+	defer func() {
+		SetTmuxPassthrough(origPassthrough)
+		ForceKittyCapability(origKittyCap)
+	}()
+
+	ForceKittyCapability(KittyCapabilitySupported)
+	for _, passthrough := range []bool{false, true} {
+		SetTmuxPassthrough(passthrough)
+		m := New()
+		m.SetSize(4, 2)
+		m.Toggle()
+		cmd := m.SetImage(smallImage(color.RGBA{A: 255}))
+		if cmd == nil {
+			t.Fatal("expected Kitty render command")
+		}
+		frame := cmd().(KittyFrameMsg)
+		seqCmd := m.Update(frame)
+		if seqCmd == nil {
+			t.Fatal("expected sequence command from Update(KittyFrameMsg)")
+		}
+		v := reflect.ValueOf(seqCmd())
+		if v.Kind() != reflect.Slice || v.Len() == 0 {
+			t.Fatalf("expected slice sequenceMsg, got %T", seqCmd())
+		}
+		firstCmd, ok := v.Index(0).Interface().(tea.Cmd)
+		if !ok || firstCmd == nil {
+			t.Fatalf("expected first sequence element to be tea.Cmd, got %T", v.Index(0).Interface())
+		}
+		raw, ok := firstCmd().(tea.RawMsg)
+		if !ok {
+			t.Fatalf("expected tea.RawMsg, got %T", firstCmd())
+		}
+		got, _ := raw.Msg.(string)
+		wantPrefix := tmuxWrap(ansi.SetModeSynchronizedOutput)
+		wantSuffix := tmuxWrap(ansi.ResetModeSynchronizedOutput)
+		if !strings.HasPrefix(got, wantPrefix) || !strings.HasSuffix(got, wantSuffix) {
+			t.Fatalf("passthrough=%v: raw upload not bracketed in mode 2026: %q", passthrough, got)
+		}
+		if got != wantPrefix+frame.APC+wantSuffix {
+			t.Fatalf("passthrough=%v: unexpected synchronized payload", passthrough)
+		}
 	}
 }
