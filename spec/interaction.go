@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"image/color"
 	"math"
+	"slices"
 
 	tea "charm.land/bubbletea/v2"
 	"charm.land/lipgloss/v2"
 	"github.com/NimbleMarkets/ntcharts/v2/barchart"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas"
+	"github.com/NimbleMarkets/ntcharts/v2/canvas/graph"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas/runes"
 	"github.com/NimbleMarkets/ntcharts/v2/heatmap"
 	"github.com/NimbleMarkets/ntcharts/v2/linechart"
@@ -208,7 +210,8 @@ func (m *InteractiveModel) Inspect(id string) (InspectionMsg, error) {
 }
 
 // HitTest returns every mark occupying the local canvas cell, in drawing order.
-// Callers may cycle overlapping marks; keyboard traversal always reaches them.
+// Braille segments pick the nearer endpoint. Line and combo clicks start with
+// the topmost mark. Repeated clicks cycle the marks at the same cell.
 func (m *InteractiveModel) HitTest(p canvas.Point) []Mark {
 	out := []Mark{}
 	for _, i := range m.cells[p] {
@@ -284,10 +287,15 @@ func (m *InteractiveModel) Update(msg tea.Msg) tea.Cmd {
 			return nil
 		}
 		// Repeated clicks cycle marks that occupy the same cell.
-		n := hits[0]
+		// Keep the existing traversal order for bars and scatter points.
+		// On line charts the last stroke was painted on top.
+		step, n := 1, hits[0]
+		if m.spec.Type == ChartTypeLine || m.spec.Type == ChartTypeTimeSeries || IsCategoricalCombo(m.spec) {
+			step, n = -1, hits[len(hits)-1]
+		}
 		for j, i := range hits {
 			if i == m.focus {
-				n = hits[(j+1)%len(hits)]
+				n = hits[(j+len(hits)+step)%len(hits)]
 				break
 			}
 		}
@@ -309,8 +317,49 @@ func (m *InteractiveModel) Update(msg tea.Msg) tea.Cmd {
 	return func() tea.Msg { return event }
 }
 
+// lineHits receives painted cells by series and category slot or point index.
+// Segment interiors are pickable but only vertices anchor line badges.
+type lineHits func(series, slot int, p canvas.Point, anchor bool)
+
+func brailleCell(start int, dot canvas.Point) canvas.Point {
+	return canvas.Point{X: start + dot.X/2, Y: dot.Y / 4}
+}
+
+// Resolve each stroke cell to the nearer endpoint. The rasterizer may
+// traverse the segment in either direction.
+func (hit lineHits) segment(series, left, right, start int, from, to canvas.Point, dots []canvas.Point) {
+	prev := canvas.Point{X: -1, Y: -1}
+	for _, dot := range dots {
+		if dot.X < 0 || dot.Y < 0 {
+			continue
+		}
+		pt := brailleCell(start, dot)
+		if pt == prev {
+			continue
+		}
+		prev = pt
+		slot := left
+		d1, d2 := dot.Sub(from), dot.Sub(to)
+		if d1.X*d1.X+d1.Y*d1.Y > d2.X*d2.X+d2.Y*d2.Y {
+			slot = right
+		}
+		hit(series, slot, pt, false)
+	}
+}
+
 func (m *InteractiveModel) draw() error {
-	built, err := Build(m.spec)
+	type slotKey struct{ series, slot int }
+	vertices := map[slotKey][]canvas.Point{}
+	strokes := map[slotKey][]canvas.Point{}
+	record := lineHits(func(series, slot int, p canvas.Point, anchor bool) {
+		k := slotKey{series, slot}
+		if anchor {
+			vertices[k] = append(vertices[k], p)
+		} else {
+			strokes[k] = append(strokes[k], p)
+		}
+	})
+	built, err := buildWithHits(m.spec, record)
 	if err != nil {
 		return err
 	}
@@ -339,6 +388,7 @@ func (m *InteractiveModel) draw() error {
 			heatRows = max(heatRows, int(math.Floor(p.Y))+1)
 		}
 	}
+	segments := map[canvas.Point][]int{}
 	cells := map[canvas.Point][]int{}
 	add := func(p canvas.Point, i int) {
 		if p.X >= 0 && p.Y >= 0 && p.X < c.Width() && p.Y < c.Height() {
@@ -375,57 +425,56 @@ func (m *InteractiveModel) draw() error {
 			}
 		}
 	case *ComboModel:
-		w, h := b.GraphWidth(), b.GraphHeight()
-		n := len(b.data.Labels)
-		if w > 0 && h > 0 && n > 0 {
-			start := b.Origin().X + 1
-			centers := categoryCenters(w, n)
-			catIndex := make(map[string]int, n)
-			for idx, l := range b.data.Labels {
-				catIndex[l] = idx
+		slots := make(map[string]int, len(b.data.Labels))
+		for slot, name := range b.data.Labels {
+			slots[name] = slot
+		}
+		for i, v := range m.marks {
+			p := m.spec.Data.Series[v.Series].Values[v.Point]
+			slot := v.Point
+			if x := PointX(p, v.Point, m.spec.Data.XAxisData); x != nil {
+				name, _ := pointString(x)
+				slot = slots[name]
 			}
-			row := func(val float64) int {
-				return int(math.Round((b.data.Max - val) / (b.data.Max - b.data.Min) * float64(h)))
+			key := slotKey{v.Series, slot}
+			for _, pt := range vertices[key] {
+				add(pt, i)
 			}
-			baseline := row(0)
-			for i, v := range m.marks {
-				ser := m.spec.Data.Series[v.Series]
-				p := ser.Values[v.Point]
-				cIdx := v.Point
-				if x := PointX(p, v.Point, m.spec.Data.XAxisData); x != nil {
-					if s, ok := pointString(x); ok {
-						if k, exists := catIndex[s]; exists {
-							cIdx = k
-						}
-					}
-				}
-				if cIdx < 0 || cIdx >= n {
-					continue
-				}
-				center := centers[cIdx]
-				if v.Series == b.data.BarIndex {
-					left, right := cIdx*w/n, (cIdx+1)*w/n
-					bw := max(1, (right-left)*3/4)
-					if bw%2 == 0 {
-						bw--
-					}
-					bw = min(bw, 2*min(center, w-1-center)+1)
-					top := row(math.Max(b.data.Min, math.Min(b.data.Max, p.Y)))
-					for y := max(0, min(top, baseline)); y <= min(h-1, max(top, baseline)); y++ {
-						for x := center - (bw-1)/2; x <= center+bw/2; x++ {
-							add(canvas.Point{X: start + x, Y: y}, i)
-						}
-					}
-				} else if v.Series == b.data.LineIndex {
-					if b.data.Max2 > b.data.Min2 {
-						ly := int(math.Round((b.data.Max2 - p.Y) / (b.data.Max2 - b.data.Min2) * float64(h-1)))
-						ly = max(0, min(h-1, ly))
-						add(canvas.Point{X: start + center, Y: ly}, i)
-					}
-				}
+			for _, pt := range strokes[key] {
+				segments[pt] = append(segments[pt], i)
 			}
 		}
 	default:
+		// Numeric and time lines scale both axes over the full Braille grid.
+		// Never bridge a synthetic point or a gap between series.
+		var grid *graph.BrailleGrid
+		var lastDot canvas.Point
+		linePoint := func(b *linechart.Model, i int, point canvas.Float64Point) {
+			if grid == nil {
+				grid = graph.NewBrailleGrid(b.GraphWidth(), b.GraphHeight(), 0, float64(b.GraphWidth()), 0, float64(b.GraphHeight()))
+			}
+			dot := grid.GridPoint(b.ScaleFloat64PointForLine(point))
+			start := 0
+			if b.YStep() > 0 {
+				start = b.Origin().X + 1
+			}
+			if i > 0 && m.marks[i-1].Series == m.marks[i].Series && m.marks[i-1].Point+1 == m.marks[i].Point {
+				dots := graph.GetLinePointsWithLimit(lastDot, dot, b.MaxInterpolationPoints)
+				hit := lineHits(func(_, idx int, pt canvas.Point, _ bool) {
+					if pt.X < c.Width() && pt.Y < c.Height() {
+						r := c.Cell(pt).Rune
+						if r > runes.BrailleBlockOffset && r <= runes.BrailleBlockOffset+255 {
+							segments[pt] = append(segments[pt], idx)
+						}
+					}
+				})
+				hit.segment(m.marks[i].Series, i-1, i, start, lastDot, dot, dots)
+			}
+			lastDot = dot
+			if dot.X >= 0 && dot.Y >= 0 && dot.X < 2*b.GraphWidth() && dot.Y < 4*b.GraphHeight() {
+				add(brailleCell(start, dot), i)
+			}
+		}
 		for i, v := range m.marks {
 			switch b := built.(type) {
 			case *linechart.Model:
@@ -445,13 +494,18 @@ func (m *InteractiveModel) draw() error {
 				} else if m.spec.YAxis.Reverse {
 					y = -y
 				}
-				if cp, ok := b.PointCell(canvas.Float64Point{X: x, Y: y}); ok {
-					add(cp, i)
+				if m.spec.Type == ChartTypeLine {
+					linePoint(b, i, canvas.Float64Point{X: x, Y: y})
+				}
+				if m.spec.Type == ChartTypeScatter || ser.Symbol != "" {
+					if cp, ok := b.PointCell(canvas.Float64Point{X: x, Y: y}); ok {
+						add(cp, i)
+					}
 				}
 			case *CategoricalModel:
 				ser := m.spec.Data.Series[v.Series]
 				p := ser.Values[v.Point]
-				cIdx := v.Point
+				cIdx := positionalCategory(v.Point, len(b.labels), m.spec.XAxis.Reverse)
 				if x := PointX(p, v.Point, m.spec.Data.XAxisData); x != nil {
 					if str, ok := pointString(x); ok {
 						for k, l := range b.labels {
@@ -464,6 +518,9 @@ func (m *InteractiveModel) draw() error {
 				}
 				if cIdx < 0 || cIdx >= len(b.labels) {
 					continue
+				}
+				for _, pt := range strokes[slotKey{v.Series, cIdx}] {
+					segments[pt] = append(segments[pt], i)
 				}
 				centers := categoryCenters(b.GraphWidth(), len(b.labels))
 				y := p.Y
@@ -498,9 +555,7 @@ func (m *InteractiveModel) draw() error {
 				} else if m.spec.YAxis.Reverse {
 					y = -y
 				}
-				if cp, ok := b.PointCell(canvas.Float64Point{X: x, Y: y}); ok {
-					add(cp, i)
-				}
+				linePoint(&b.Model, i, canvas.Float64Point{X: x, Y: y})
 			case *heatmap.Model:
 				p := m.spec.Heat.Cells[v.Point]
 				ny := heatRows
@@ -597,6 +652,30 @@ func (m *InteractiveModel) draw() error {
 			glyph = '@'
 		}
 		c.SetCell(p, canvas.NewCellWithStyle(glyph, lipgloss.NewStyle().Bold(true).Foreground(lipgloss.Color("0")).Background(accent)))
+	}
+	// Interior cells participate only in picking. Keep the emphasis and
+	// badge on the observation, not on the first cell in its segment.
+	for pt, indices := range segments {
+		for _, i := range indices {
+			add(pt, i)
+		}
+	}
+	combo, isCombo := built.(*ComboModel)
+	for pt, indices := range cells {
+		if len(indices) < 2 {
+			continue
+		}
+		slices.SortFunc(indices, func(i, j int) int {
+			a, b := m.marks[i].Series, m.marks[j].Series
+			if isCombo && a != b {
+				if a == combo.data.BarIndex {
+					return -1
+				}
+				return 1
+			}
+			return i - j
+		})
+		cells[pt] = slices.Compact(indices)
 	}
 	m.cells = cells
 	m.model = built.(interface{ View() string })

@@ -191,7 +191,7 @@ func (m *RangeBarModel) collectItems() []resolvedRangeItem {
 	for i, ser := range m.spec.Data.Series {
 		st := seriesStyle(ser, i, m.spec.Theme)
 		for j, p := range ser.Values {
-			cIdx := j
+			cIdx := positionalCategory(j, len(m.labels), m.spec.XAxis.Reverse)
 			if x := PointX(p, j, m.spec.Data.XAxisData); x != nil {
 				if str, ok := pointString(x); ok {
 					cIdx = catIndex[str]
@@ -270,6 +270,24 @@ func (m *RangeBarModel) axisStyles() (axisStyle, labelStyle, medianStyle lipglos
 		medianStyle = medianStyle.Foreground(lipgloss.Color(m.spec.Theme.Foreground))
 	}
 	return axisStyle, labelStyle, medianStyle
+}
+
+// medianOnFill keeps the box colour under the median. Without an explicit
+// fill, reverse the terminal defaults so this works on light and dark themes.
+func medianOnFill(style lipgloss.Style, under canvas.Cell) lipgloss.Style {
+	if under.Rune != runes.FullBlock {
+		return style
+	}
+	fill := under.Style.GetForeground()
+	if _, unset := fill.(lipgloss.NoColor); unset {
+		return lipgloss.NewStyle().Bold(true).Reverse(true)
+	}
+	r, g, b, _ := fill.RGBA()
+	ink := "#ffffff"
+	if (299*r+587*g+114*b)/1000 >= 0x8000 {
+		ink = "#000000"
+	}
+	return style.Background(fill).Foreground(lipgloss.Color(ink))
 }
 
 func (m *RangeBarModel) drawVertical(items []resolvedRangeItem, strict bool) error {
@@ -362,7 +380,7 @@ func (m *RangeBarModel) drawVertical(items []resolvedRangeItem, strict bool) err
 		byCat[it.catIdx] = append(byCat[it.catIdx], it)
 	}
 
-	labelEnds := map[int]int{}
+	var values []rangeValueLabel
 	for cIdx, group := range byCat {
 		if len(group) == 0 {
 			continue
@@ -401,6 +419,9 @@ func (m *RangeBarModel) drawVertical(items []resolvedRangeItem, strict bool) err
 				loTop, loBot := min(wRow, bot), max(wRow, top)
 				for y := loTop; y <= loBot; y++ {
 					lc.Canvas.SetCell(canvas.Point{X: startX + cx, Y: y}, canvas.NewCellWithStyle('│', it.style))
+					if y < top || y > bot {
+						m.recordHit(it, canvas.Point{X: startX + cx, Y: y})
+					}
 				}
 				capGlyph := '─'
 				if wRow >= bot {
@@ -415,6 +436,9 @@ func (m *RangeBarModel) drawVertical(items []resolvedRangeItem, strict bool) err
 				hiTop, hiBot := min(wRow, top), max(wRow, bot)
 				for y := hiTop; y <= hiBot; y++ {
 					lc.Canvas.SetCell(canvas.Point{X: startX + cx, Y: y}, canvas.NewCellWithStyle('│', it.style))
+					if y < top || y > bot {
+						m.recordHit(it, canvas.Point{X: startX + cx, Y: y})
+					}
 				}
 				capGlyph := '─'
 				if wRow <= top {
@@ -434,12 +458,10 @@ func (m *RangeBarModel) drawVertical(items []resolvedRangeItem, strict bool) err
 				if it.startSym != 0 {
 					pt := canvas.Point{X: startX + cx, Y: yA}
 					lc.Canvas.SetCell(pt, canvas.NewCellWithStyle(it.startSym, it.style))
-					m.recordHit(it, pt)
 				}
 				if it.endSym != 0 {
 					pt := canvas.Point{X: startX + cx, Y: yB}
 					lc.Canvas.SetCell(pt, canvas.NewCellWithStyle(it.endSym, it.style))
-					m.recordHit(it, pt)
 				}
 			} else {
 				glyph := runes.FullBlock
@@ -462,10 +484,7 @@ func (m *RangeBarModel) drawVertical(items []resolvedRangeItem, strict bool) err
 				mRow := rowOf(*it.mid)
 				for x := x0; x <= x1; x++ {
 					pt := canvas.Point{X: x, Y: mRow}
-					st := medianStyle
-					if under := lc.Canvas.Cell(pt); under.Rune == runes.FullBlock {
-						st = st.Background(under.Style.GetForeground())
-					}
+					st := medianOnFill(medianStyle, lc.Canvas.Cell(pt))
 					lc.Canvas.SetCell(pt, canvas.NewCellWithStyle('━', st))
 				}
 			}
@@ -481,10 +500,7 @@ func (m *RangeBarModel) drawVertical(items []resolvedRangeItem, strict bool) err
 				}
 				lx := max(startX, min(startX+cx-tw/2, startX+w-tw))
 				if tw > 0 && tw <= w && ly >= 0 && ly <= botRow {
-					if prevEnd, used := labelEnds[ly]; !used || lx > prevEnd {
-						lc.Canvas.SetTextWithStyle(canvas.Point{X: lx, Y: ly}, txt, labelStyle)
-						labelEnds[ly] = lx + tw
-					}
+					values = append(values, rangeValueLabel{canvas.Point{X: lx, Y: ly}, txt})
 				}
 			}
 		}
@@ -492,6 +508,7 @@ func (m *RangeBarModel) drawVertical(items []resolvedRangeItem, strict bool) err
 
 	drawLineReferences(&lc, m.spec, m.labels, centers, false, true)
 	m.Canvas = lc.Canvas
+	m.drawValueLabels(values, labelStyle)
 	return nil
 }
 
@@ -536,7 +553,8 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 	plotLeft := labelW + axisCols
 	plotW := m.spec.Width - plotLeft
 	plotH := m.spec.Height - valRows
-	if plotW < 2 || plotH < 1 {
+	// Sharing a row would attribute more than one task to the first label.
+	if plotW < 2 || plotH < len(m.labels) {
 		if strict {
 			return fmt.Errorf("spec: %d x %d chart is too small for axes and labels", m.spec.Width, m.spec.Height)
 		}
@@ -614,26 +632,18 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 	type band struct{ top, bot, mid int }
 	bands := make([]band, n)
 	for i := 0; i < n; i++ {
-		var top, bot int
-		if n*(barH+gap)-gap <= plotH {
-			top = i * (barH + gap)
-			bot = min(plotH-1, top+barH-1)
-		} else {
-			top = i * plotH / n
-			bot = max(top, (i+1)*plotH/n-1)
-			bot = min(plotH-1, bot)
-		}
+		top := i * (barH + gap)
+		bot := top + barH - 1
 		bands[i] = band{top: top, bot: bot, mid: (top + bot) / 2}
 	}
 
 	if showCatLabels && labelW > 0 {
-		drawnRow := map[int]bool{}
 		for i, l := range displayLabels {
 			row := bands[i].mid
-			if l == "" || drawnRow[row] {
+			if l == "" {
 				continue
 			}
-			drawnRow[row] = true
+
 			txt := ansi.Truncate(l, labelW, "…")
 			pad := max(0, labelW-ansi.StringWidth(txt))
 			m.Canvas.SetTextWithStyle(canvas.Point{X: pad, Y: row}, txt, labelStyle)
@@ -645,6 +655,7 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 		byCat[it.catIdx] = append(byCat[it.catIdx], it)
 	}
 
+	var values []rangeValueLabel
 	for cIdx, group := range byCat {
 		b := bands[cIdx]
 		if b.top >= plotH {
@@ -658,6 +669,9 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 				wCol := colOf(*it.low)
 				for x := min(wCol, left); x <= max(wCol, left); x++ {
 					m.Canvas.SetCell(canvas.Point{X: x, Y: b.mid}, canvas.NewCellWithStyle('─', it.style))
+					if x < left || x > right {
+						m.recordHit(it, canvas.Point{X: x, Y: b.mid})
+					}
 				}
 				m.Canvas.SetCell(canvas.Point{X: wCol, Y: b.mid}, canvas.NewCellWithStyle('├', it.style))
 			}
@@ -665,6 +679,9 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 				wCol := colOf(*it.high)
 				for x := min(right, wCol); x <= max(right, wCol); x++ {
 					m.Canvas.SetCell(canvas.Point{X: x, Y: b.mid}, canvas.NewCellWithStyle('─', it.style))
+					if x < left || x > right {
+						m.recordHit(it, canvas.Point{X: x, Y: b.mid})
+					}
 				}
 				m.Canvas.SetCell(canvas.Point{X: wCol, Y: b.mid}, canvas.NewCellWithStyle('┤', it.style))
 			}
@@ -678,12 +695,10 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 				if it.startSym != 0 {
 					pt := canvas.Point{X: c0, Y: b.mid}
 					m.Canvas.SetCell(pt, canvas.NewCellWithStyle(it.startSym, it.style))
-					m.recordHit(it, pt)
 				}
 				if it.endSym != 0 {
 					pt := canvas.Point{X: c1, Y: b.mid}
 					m.Canvas.SetCell(pt, canvas.NewCellWithStyle(it.endSym, it.style))
-					m.recordHit(it, pt)
 				}
 			} else {
 				glyph := runes.FullBlock
@@ -703,10 +718,7 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 				mCol := colOf(*it.mid)
 				for y := b.top; y <= b.bot; y++ {
 					pt := canvas.Point{X: mCol, Y: y}
-					st := medianStyle
-					if under := m.Canvas.Cell(pt); under.Rune == runes.FullBlock {
-						st = st.Background(under.Style.GetForeground())
-					}
+					st := medianOnFill(medianStyle, m.Canvas.Cell(pt))
 					m.Canvas.SetCell(pt, canvas.NewCellWithStyle('┃', st))
 				}
 			}
@@ -716,7 +728,7 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 				tw := ansi.StringWidth(txt)
 				lx := right + 1
 				if lx+tw <= m.spec.Width {
-					m.Canvas.SetTextWithStyle(canvas.Point{X: lx, Y: b.mid}, txt, labelStyle)
+					values = append(values, rangeValueLabel{canvas.Point{X: lx, Y: b.mid}, txt})
 				}
 			}
 		}
@@ -752,7 +764,34 @@ func (m *RangeBarModel) drawHorizontal(items []resolvedRangeItem, strict bool) e
 			m.Canvas.SetTextWithStyle(canvas.Point{X: lx, Y: 0}, ref.Label, st)
 		}
 	}
+	m.drawValueLabels(values, labelStyle)
 	return nil
+}
+
+type rangeValueLabel struct {
+	pos  canvas.Point
+	text string
+}
+
+// Place labels after all marks and references, so a later bar cannot
+// overwrite part of a previously printed number.
+func (m *RangeBarModel) drawValueLabels(values []rangeValueLabel, style lipgloss.Style) {
+	ends := map[int]int{}
+nextLabel:
+	for _, v := range values {
+		if end, ok := ends[v.pos.Y]; ok && v.pos.X <= end {
+			continue
+		}
+		width := ansi.StringWidth(v.text)
+		for i := 0; i < width; i++ {
+			r := m.Canvas.Cell(canvas.Point{X: v.pos.X + i, Y: v.pos.Y}).Rune
+			if r != runes.Null && r != ' ' {
+				continue nextLabel
+			}
+		}
+		m.Canvas.SetTextWithStyle(v.pos, v.text, style)
+		ends[v.pos.Y] = v.pos.X + width
+	}
 }
 
 func (m *RangeBarModel) drawHorizontalTicks(plotLeft, plotW, row int, minV, maxV float64, valFmt func(float64) string, style lipgloss.Style) {

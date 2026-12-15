@@ -13,6 +13,12 @@ import (
 
 func FuzzSpecValidateAndBuild(f *testing.F) {
 	seeds := []string{
+		`{"type":"bar","width":44,"height":6,"x_axis":{"labels":["Anna"]},"data":{"series":[{"values":[{"y":284}]}]},"options":{"orientation":"horizontal","show_values":true},"references":[{"category":"Anna","value":298}]}`,
+		`{"type":"bar","width":8,"height":4,"x_axis":{"labels":["A","B"],"reverse":true},"data":{"series":[{"values":[{"y0":-3,"y":4},{"y0":4,"y":-2}]}]}}`,
+		`{"type":"bar","width":40,"height":10,"options":{"orientation":"horizontal"},"data":{"series":[{"values":[{"x":"A","y0":5,"y":5,"start_symbol":"○","end_symbol":"•"}]}]}}`,
+		`{"type":"bar","width":30,"height":12,"data":{"series":[{"values":[{"x":"A","low":-1,"y0":1,"mid":2,"y":4,"high":7}]}]}}`,
+		`{"type":"line","width":32,"height":8,"x_axis":{"type":"category","labels":["A","B"],"reverse":true},"y_axis":{"reverse":true},"data":{"series":[{"symbol":"•","values":[{"y":1},{"y":2}]}]}}`,
+		`{"type":"heatmap","width":16,"height":6,"heat":{"breaks":[-1,1],"matrix":[[-2,-1,0,1,2]]}}`,
 		`{"type":"bar","width":30,"height":10,"data":{"series":[{"name":"s1","values":[{"x":"A","y":10},{"x":"B","y":-5}]}]}}`,
 		`{"type":"bar","width":36,"height":12,"y2_axis":{"min":0,"max":100},"data":{"series":[{"name":"rev","type":"bar","values":[{"x":"Q1","y":20},{"x":"Q2","y":30}]},{"name":"growth","type":"line","y_axis":"right","values":[{"x":"Q1","y":15},{"x":"Q2","y":45}]}]}}`,
 		`{"type":"line","width":30,"height":10,"x_axis":{"scale":"log"},"y_axis":{"scale":"log"},"data":{"series":[{"name":"s1","values":[{"x":1,"y":1},{"x":10,"y":100}]}]}}`,
@@ -87,6 +93,15 @@ func FuzzSpecValidateAndBuild(f *testing.F) {
 			t.Fatalf("BuildInteractive succeeded when Validate failed: %v", valErr)
 		}
 		if iErr == nil && im != nil {
+			for pt, indices := range im.cells {
+				seen := map[int]bool{}
+				for _, i := range indices {
+					if seen[i] {
+						t.Fatalf("duplicate mark %d at %v", i, pt)
+					}
+					seen[i] = true
+				}
+			}
 			marks := im.Marks()
 			if len(marks) > 0 {
 				_, _ = im.Inspect(marks[0].ID)

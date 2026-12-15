@@ -8,6 +8,15 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
+// positionalCategory maps an implicit point index into display order.
+// Explicit and shared X values instead look up their label in the reversed axis.
+func positionalCategory(index, count int, reverse bool) int {
+	if reverse && index < count {
+		return count - 1 - index
+	}
+	return index
+}
+
 // categoryCenters partitions the full plot into ordered slots, including empty
 // categories. Dense charts may share centers but do not shift later categories.
 func categoryCenters(width, count int) []int {

@@ -25,7 +25,7 @@ type ComboModel struct {
 	barStyle, lineStyle lipgloss.Style
 }
 
-func buildCombo(s Spec) (*ComboModel, error) {
+func buildCombo(s Spec, hits lineHits) (*ComboModel, error) {
 	c, err := ResolveCategoricalCombo(s)
 	if err != nil {
 		return nil, err
@@ -63,7 +63,7 @@ func buildCombo(s Spec) (*ComboModel, error) {
 	if err := checkGraphSize(m.Model); err != nil {
 		return nil, err
 	}
-	m.Draw()
+	m.draw(hits)
 	return m, nil
 }
 
@@ -97,14 +97,19 @@ func (m ComboModel) Update(msg tea.Msg) (ComboModel, tea.Cmd) {
 
 // Draw paints bars first, then the line, using the same integer category centers.
 // Missing values keep their slots; a missing line value breaks the connection.
-func (m *ComboModel) Draw() {
+func (m *ComboModel) Draw() { m.draw(nil) }
+
+func (m *ComboModel) draw(hits lineHits) {
 	m.Clear()
 	w, h := m.GraphWidth(), m.GraphHeight()
 	if w < 1 || h < 1 {
 		return
 	}
 	m.DrawXYAxisAndLabel()
-	start := m.Origin().X + 1
+	start := 0
+	if m.YStep() > 0 {
+		start = m.Origin().X + 1
+	}
 	n := len(m.data.Labels)
 	centers := categoryCenters(w, n)
 	row := func(v float64) int {
@@ -135,7 +140,11 @@ func (m *ComboModel) Draw() {
 			top := row(math.Max(m.data.Min, math.Min(m.data.Max, *value)))
 			for y := max(0, min(top, baseline)); y <= min(h-1, max(top, baseline)); y++ {
 				for x := center - (width-1)/2; x <= center+width/2; x++ {
-					m.Canvas.SetCell(canvas.Point{X: start + x, Y: y}, canvas.NewCellWithStyle('█', m.barStyle))
+					pt := canvas.Point{X: start + x, Y: y}
+					m.Canvas.SetCell(pt, canvas.NewCellWithStyle('█', m.barStyle))
+					if hits != nil {
+						hits(m.data.BarIndex, i, pt, true)
+					}
 				}
 			}
 		}
@@ -158,6 +167,9 @@ func (m *ComboModel) Draw() {
 			continue
 		}
 		a, b := point(i), point(i)
+		if hits != nil && *v >= m.data.Min2 && *v <= m.data.Max2 {
+			hits(m.data.LineIndex, i, brailleCell(start, g.GridPoint(a)), true)
+		}
 		if i+1 < n && m.data.Line[i+1] != nil {
 			b = point(i + 1)
 		}
@@ -176,7 +188,12 @@ func (m *ComboModel) Draw() {
 			return p
 		}
 		a, b = clip(a), clip(b)
-		for _, p := range graph.GetLinePoints(g.GridPoint(a), g.GridPoint(b)) {
+		from, to := g.GridPoint(a), g.GridPoint(b)
+		dots := graph.GetLinePoints(from, to)
+		if hits != nil && from != to {
+			hits.segment(m.data.LineIndex, i, i+1, start, from, to, dots)
+		}
+		for _, p := range dots {
 			g.Set(p)
 		}
 	}

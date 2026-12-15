@@ -298,7 +298,7 @@ func drawBarReferences(m *barchart.Model, s Spec, labels []string) {
 		copy(display, s.XAxis.TickLabels)
 	}
 	labelW := 0
-	if horizontal && m.ShowAxis() {
+	if horizontal && m.ShowAxis() && axisLabelsShown(s.XAxis.Show, s.XAxis.ShowLabels) {
 		for _, l := range display {
 			labelW = max(labelW, ansi.StringWidth(l))
 		}
@@ -428,7 +428,7 @@ func drawBarReferences(m *barchart.Model, s Spec, labels []string) {
 				pt := canvas.Point{X: c, Y: coord}
 				if horizontal {
 					pt = canvas.Point{X: coord, Y: c}
-					shiftHorizontalValueLabel(m, originX+axisOff, coord, c)
+					shiftHorizontalValueLabel(m, labelW, originX, coord, c)
 				}
 				st := style
 				under := m.Canvas.Cell(pt)
@@ -477,16 +477,17 @@ func isHorizontalBarBlock(r rune) bool {
 	return r >= runes.FullBlock && r <= '▏'
 }
 
-// shiftHorizontalValueLabel nudges a horizontal bar's trailing value label to
-// the right of `coord` when a per-category target marker (`┃`) would otherwise
+// shiftHorizontalValueLabel moves a horizontal bar's value label
+// past `coord` when a per-category target marker (`┃`) would otherwise
 // overwrite one of its characters (for example turning `284` into `2┃4`).
-func shiftHorizontalValueLabel(m *barchart.Model, minPlotX, coord, row int) {
+func shiftHorizontalValueLabel(m *barchart.Model, minPlotX, origin, coord, row int) {
 	w := m.Width()
 	if row < 0 || row >= m.Height() || coord < minPlotX || coord >= w {
 		return
 	}
 	isLabelRune := func(r rune) bool {
-		return r != runes.Null && r != ' ' && !isHorizontalBarBlock(r) && r != '┃' && r != '┊' && r != '│'
+		// Printed spaces (for example in a currency prefix) belong to the label.
+		return r != runes.Null && !isHorizontalBarBlock(r) && r != '┃' && r != '┊' && r != '│'
 	}
 	for x := max(0, minPlotX); x < w; {
 		if !isLabelRune(m.Canvas.Cell(canvas.Point{X: x, Y: row}).Rune) {
@@ -498,21 +499,38 @@ func shiftHorizontalValueLabel(m *barchart.Model, minPlotX, coord, row int) {
 			x++
 		}
 		end := x - 1
-		if coord >= start-1 && coord <= end {
-			lblLen := end - start + 1
-			dst := coord + 2
-			if dst+lblLen > w {
-				dst = coord + 1
+		adjacent := coord >= origin && coord == start-1 || coord < origin && coord == end+1
+		if adjacent || coord >= start && coord <= end {
+			// Pinned limits can leave no room beyond a marker. In that
+			// case omit the entire label instead of overwriting one digit.
+			length := end - start + 1
+			saved := make([]canvas.Cell, length)
+			for i := range saved {
+				pt := canvas.Point{X: start + i, Y: row}
+				saved[i] = m.Canvas.Cell(pt)
+				m.Canvas.SetCell(pt, canvas.Cell{})
 			}
-			if dst > start && dst+lblLen <= w {
-				saved := make([]canvas.Cell, lblLen)
-				for i := 0; i < lblLen; i++ {
-					pt := canvas.Point{X: start + i, Y: row}
-					saved[i] = m.Canvas.Cell(pt)
-					m.Canvas.SetCell(pt, canvas.NewCell(' '))
+			for _, gap := range []int{1, 0} {
+				dst := coord + 1 + gap
+				if coord < origin {
+					dst = coord - length - gap
 				}
-				for i := 0; i < lblLen; i++ {
-					m.Canvas.SetCell(canvas.Point{X: dst + i, Y: row}, saved[i])
+				if dst < minPlotX || dst+length > w {
+					continue
+				}
+				free := true
+				for i := range saved {
+					r := m.Canvas.Cell(canvas.Point{X: dst + i, Y: row}).Rune
+					if r != runes.Null && r != ' ' {
+						free = false
+						break
+					}
+				}
+				if free {
+					for i, cell := range saved {
+						m.Canvas.SetCell(canvas.Point{X: dst + i, Y: row}, cell)
+					}
+					break
 				}
 			}
 			return

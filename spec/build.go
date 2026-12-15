@@ -26,7 +26,7 @@ import (
 //
 // The concrete return type depends on Spec.Type:
 //
-//   - ChartTypeBar         -> *barchart.Model (categorical combo: *ComboModel)
+//   - ChartTypeBar         -> *barchart.Model (categorical combo: *ComboModel, range: *RangeBarModel)
 //   - ChartTypeLine        -> *linechart.Model (categorical: *CategoricalModel)
 //   - ChartTypeTimeSeries  -> *timeserieslinechart.Model
 //   - ChartTypeScatter     -> *linechart.Model (categorical: *CategoricalModel)
@@ -48,11 +48,15 @@ import (
 //
 // Build does not mutate s.
 func Build(s Spec) (any, error) {
+	return buildWithHits(s, nil)
+}
+
+func buildWithHits(s Spec, hits lineHits) (any, error) {
 	if err := s.Validate(); err != nil {
 		return nil, err
 	}
 	if IsCategoricalCombo(s) {
-		return buildCombo(s)
+		return buildCombo(s, hits)
 	}
 	for i, ser := range s.Data.Series {
 		if ser.Type != "" && ser.Type != string(s.Type) && !(s.Type == ChartTypeTimeSeries && ser.Type == "line") {
@@ -66,7 +70,7 @@ func Build(s Spec) (any, error) {
 		return nil, err
 	}
 	if s.XAxis.Type == XAxisCategory && (s.Type == ChartTypeLine || s.Type == ChartTypeScatter) {
-		return buildCategorical(s)
+		return buildCategorical(s, hits)
 	}
 	switch s.Type {
 	case ChartTypeBar:
@@ -279,6 +283,15 @@ func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal boo
 		}
 		hi, lo = math.Max(hi, pos), math.Min(lo, neg)
 		textW = max(textW, ansi.StringWidth(format(total)))
+	}
+	// A target may land beyond the longest bar. Reserve enough space for
+	// the whole value label beyond it before the scale is fixed.
+	if horizontal {
+		for _, ref := range s.References {
+			if ref.Category != "" && (ref.Axis == "" || ref.Axis == ReferenceAxisY) {
+				hi, lo = max(hi, ref.Value), min(lo, ref.Value)
+			}
+		}
 	}
 	if s.YAxis.Max != nil {
 		hi = max(0, *s.YAxis.Max)

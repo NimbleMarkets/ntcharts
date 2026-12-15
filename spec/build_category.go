@@ -24,7 +24,7 @@ type CategoricalModel struct {
 	raw    rawYRanges
 }
 
-func buildCategorical(s Spec) (*CategoricalModel, error) {
+func buildCategorical(s Spec, hits lineHits) (*CategoricalModel, error) {
 	if s.XAxis.Scale == ScaleLog {
 		return nil, fmt.Errorf("spec: categorical X axis cannot be logarithmic")
 	}
@@ -89,7 +89,7 @@ func buildCategorical(s Spec) (*CategoricalModel, error) {
 			if math.IsNaN(p.Y) || math.IsInf(p.Y, 0) {
 				return nil, fmt.Errorf("spec: categorical Y values must be finite; omit missing points")
 			}
-			idx := j
+			idx := positionalCategory(j, len(labels), s.XAxis.Reverse)
 			if x := PointX(p, j, s.Data.XAxisData); x != nil {
 				label, ok := x.(string)
 				if !ok {
@@ -131,7 +131,7 @@ func buildCategorical(s Spec) (*CategoricalModel, error) {
 	base.SetXRange(0, float64(len(labels)))
 	base.SetViewXRange(0, float64(len(labels)))
 	m := &CategoricalModel{Model: base, labels: labels, data: data, raw: raw}
-	m.Draw()
+	m.draw(hits)
 	return m, nil
 }
 
@@ -164,7 +164,9 @@ func (m CategoricalModel) Update(msg tea.Msg) (CategoricalModel, tea.Cmd) {
 
 // Draw recomputes slot centers from the current plot width. Declared empty
 // categories consume space; dense labels are truncated or skipped, never moved.
-func (m *CategoricalModel) Draw() {
+func (m *CategoricalModel) Draw() { m.draw(nil) }
+
+func (m *CategoricalModel) draw(hits lineHits) {
 	m.Clear()
 	w, h := m.GraphWidth(), m.GraphHeight()
 	if w < 1 || h < 1 {
@@ -205,10 +207,15 @@ func (m *CategoricalModel) Draw() {
 			}
 			continue
 		}
+		startX := 0
+		if m.YStep() > 0 {
+			startX = m.Origin().X + 1
+		}
 		g := graph.NewBrailleGrid(w, h, 0, float64(2*w-1), 0, float64(4*h-1))
 		point := func(p DataPoint) canvas.Float64Point {
+			// Centre the four Braille subrows around the rune vertex.
 			scaled := m.ScaleFloat64Point(canvas.Float64Point{Y: y(p.Y)})
-			return canvas.Float64Point{X: float64(2 * centers[int(p.X.(float64))]), Y: 4 * scaled.Y}
+			return canvas.Float64Point{X: float64(2 * centers[int(p.X.(float64))]), Y: 4*scaled.Y + 1.5}
 		}
 		for j, p := range ser.Values {
 			a, b := point(p), point(p)
@@ -229,13 +236,15 @@ func (m *CategoricalModel) Draw() {
 				return p
 			}
 			a, b = clip(a), clip(b)
-			for _, p := range graph.GetLinePoints(g.GridPoint(a), g.GridPoint(b)) {
+			from, to := g.GridPoint(a), g.GridPoint(b)
+			dots := graph.GetLinePoints(from, to)
+			if hits != nil && from != to {
+				cat := int(p.X.(float64))
+				hits.segment(i, cat, cat+1, startX, from, to, dots)
+			}
+			for _, p := range dots {
 				g.Set(p)
 			}
-		}
-		startX := 0
-		if m.YStep() > 0 {
-			startX = m.Origin().X + 1
 		}
 		graph.DrawBraillePatterns(&m.Canvas, canvas.Point{X: startX, Y: 0}, g.BraillePatterns(), style)
 		if ser.Symbol != "" {
