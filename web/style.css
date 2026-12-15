@@ -60,6 +60,13 @@ h1, h2, h3 {
   border-right: 1px solid var(--border);
 }
 
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
 .sidebar-brand {
   display: flex;
   align-items: center;
@@ -68,6 +75,22 @@ h1, h2, h3 {
   text-decoration: none;
 }
 .sidebar-brand:hover { text-decoration: none; }
+
+.sidebar-version {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--pale) !important;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.sidebar-version:hover {
+  background: var(--secondary);
+  color: #fff !important;
+  text-decoration: none;
+}
 
 .sidebar-logo {
   width: 24px;

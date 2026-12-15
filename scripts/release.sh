@@ -81,7 +81,11 @@ for tag in "${NESTED_TAGS[@]}"; do
 	git tag "$tag"
 done
 
+BRANCH=$(git branch --show-current)
 echo
 echo "Tagged ${VERSION} ${NESTED_TAGS[*]} on $(git rev-parse --short HEAD)."
-echo "Review the commit, then publish with:"
-echo "  git push --atomic origin $(git branch --show-current) ${VERSION} ${NESTED_TAGS[*]}"
+echo "Review the commit, then publish (<=3 tags per push so GitHub runs tag CI/Pages"
+echo "once all nested module tags are on origin):"
+echo "  git push origin ${BRANCH}"
+echo "  git push --atomic origin picture/chartpicture/${VERSION} spec/echarts/${VERSION} examples/${VERSION}"
+echo "  git push --atomic origin examples/shaders/${VERSION} ${VERSION}"

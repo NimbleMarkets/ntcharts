@@ -8,6 +8,7 @@ import (
 
 func main() {
 	manifestPath := flag.String("manifest", "web/demos.yaml", "path to demos manifest")
+	changelogPath := flag.String("changelog", "CHANGELOG.md", "path to CHANGELOG.md for latest release version")
 	tmplDir := flag.String("templates", "web/_templates", "path to templates dir")
 	outDir := flag.String("out", "web", "output directory")
 	skipWasm := flag.Bool("skip-wasm", false, "skip GOOS=js GOARCH=wasm builds (HTML/CSS only)")
@@ -46,7 +47,11 @@ func main() {
 			}
 		}
 	}
-	if err := renderSite(m, *tmplDir, *outDir); err != nil {
+	version, err := loadReleasedVersionFile(*changelogPath)
+	if err != nil {
+		log.Fatalf("changelog: %v", err)
+	}
+	if err := renderSite(m, *tmplDir, *outDir, version); err != nil {
 		log.Fatalf("render: %v", err)
 	}
 	fmt.Println("[wasm-build] done")

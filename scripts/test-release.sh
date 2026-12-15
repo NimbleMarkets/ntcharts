@@ -122,6 +122,8 @@ git reset -q --hard "$FIXTURE_COMMIT"
 echo 'PASS: release rejects dated or missing changelog headings unless skipped'
 
 check release.log ./scripts/release.sh $RELEASE
+grep -Fq "git push --atomic origin picture/chartpicture/${RELEASE} spec/echarts/${RELEASE} examples/${RELEASE}" "$SCRATCH/release.log"
+grep -Fq "git push --atomic origin examples/shaders/${RELEASE} ${RELEASE}" "$SCRATCH/release.log"
 for dir in picture/chartpicture spec/echarts examples examples/shaders cmd; do
 	[[ $(grep -c "^$MODULE/v2 $RELEASE" "$dir/go.sum") == 2 ]]
 	cp "$dir/go.sum" "$SCRATCH/${dir//\//_}.sum"

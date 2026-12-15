@@ -1,10 +1,17 @@
 {{- define "sidebar" -}}
-{{- /* Renders the left-hand navigation. Data: { Active: "<demo-name>" or "" for landing, Manifest: *Manifest } */ -}}
+{{- /* Renders the left-hand navigation. Data: { Active: "<demo-name>" or "" for landing, Manifest: *Manifest, Version: "v2.X.Y" or "" } */ -}}
 <aside class="sidebar">
-  <a href="/ntcharts/" class="sidebar-brand">
-    <img src="/ntcharts/_assets/NimbyFlame.svg" alt="" class="sidebar-logo">
-    <span class="sidebar-title">ntcharts</span>
-  </a>
+  <div class="sidebar-header">
+    <a href="/ntcharts/" class="sidebar-brand">
+      <img src="/ntcharts/_assets/NimbyFlame.svg" alt="" class="sidebar-logo">
+      <span class="sidebar-title">ntcharts</span>
+    </a>
+    {{- if .Version }}
+    <a href="https://github.com/NimbleMarkets/ntcharts/blob/{{ .Version }}/CHANGELOG.md"
+       class="sidebar-version"
+       title="Release notes ({{ .Version }})">{{ .Version }}</a>
+    {{- end }}
+  </div>
   <nav class="sidebar-nav">
     {{- range .Manifest.Groups }}
     <h2 class="sidebar-group">{{ .Title }}</h2>

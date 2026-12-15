@@ -5,9 +5,10 @@ name: Build Go
 on:
   push:
     branches: ["*"]
-    tags: ["*"]
+    tags: ["v2.*"]
   pull_request:
     branches: ["*"]
+  workflow_dispatch:
 
 jobs:
   build:
