@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v2.10.0 (unreleased)
+## v2.10.0 (2026-12-14)
 
  * feat(spec): Styling a host can ask for. Each option is off by default, and a spec that sets none of them draws as before:
    * `x_axis.tick_labels` replaces the text drawn under each category of a bar, combo or categorical line/scatter chart, without changing the categories; empty entries draw nothing, and a label may use the empty slots beside it. A bar keeps its category as its `Label` (the tick labels go to `barchart.WithAxisLabels`), so `BarDataFromPoint` still returns the category.
