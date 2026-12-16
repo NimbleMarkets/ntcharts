@@ -235,3 +235,143 @@ func TestWaterfallLabelsClearOtherBars(t *testing.T) {
 		}
 	}
 }
+
+func TestReversedRankNiceTicksAlignOnTallAndShortPanes(t *testing.T) {
+	zero := 0
+	makeSpec := func(h int) Spec {
+		return Spec{
+			Type:    ChartTypeLine,
+			Width:   56,
+			Height:  h,
+			XAxis:   XAxis{Type: XAxisCategory, Labels: []string{"2012", "2016", "2020", "2024"}},
+			YAxis:   YAxis{Min: f64(1), Max: f64(5), Reverse: true, Format: Format{Kind: "number", Precision: &zero}},
+			Options: Options{NiceTicks: true},
+			Data: Data{Series: []Series{
+				{Name: "r1", Symbol: "•", Values: []DataPoint{{X: "2012", Y: 1}, {X: "2024", Y: 1}}},
+				{Name: "r2", Symbol: "•", Values: []DataPoint{{X: "2012", Y: 2}, {X: "2024", Y: 2}}},
+				{Name: "r3", Symbol: "•", Values: []DataPoint{{X: "2012", Y: 3}, {X: "2024", Y: 3}}},
+			}},
+		}
+	}
+	short := view(t, makeSpec(8))
+	for _, row := range strings.Split(short, "\n") {
+		if label, _, ok := strings.Cut(row, "│"); ok && strings.TrimSpace(label) == "0" {
+			t.Fatalf("short reversed rank axis invented rank 0:\n%s", short)
+		}
+	}
+	for _, h := range []int{21, 22} {
+		tall := view(t, makeSpec(h))
+		rows := strings.Split(tall, "\n")
+		if !strings.Contains(rows[0], "1│") || !strings.Contains(rows[0], "•") {
+			t.Fatalf("h=%d: tall reversed rank 1 label drifted off top rank row:\n%s", h, tall)
+		}
+		r2Label, r2Dot, r3Label, r3Dot := -1, -1, -1, -1
+		for idx, row := range rows {
+			if strings.Contains(row, "2│") {
+				r2Label = idx
+			}
+			if strings.Contains(row, "3│") {
+				r3Label = idx
+			}
+			if idx > 0 && idx < 7 && strings.Contains(row, "•") {
+				r2Dot = idx
+			}
+			if idx >= 7 && strings.Contains(row, "•") {
+				r3Dot = idx
+			}
+		}
+		abs := func(n int) int {
+			if n < 0 {
+				return -n
+			}
+			return n
+		}
+		if r2Label < 0 || r2Dot < 0 || abs(r2Label-r2Dot) > 1 || r3Label < 0 || r3Dot < 0 || abs(r3Label-r3Dot) > 1 {
+			t.Fatalf("h=%d: tall reversed rank labels misaligned (r2=%d/%d, r3=%d/%d):\n%s", h, r2Label, r2Dot, r3Label, r3Dot, tall)
+		}
+	}
+}
+
+func TestSelectedBulletTargetContrastAndLineOverlapDimming(t *testing.T) {
+	// 1. Selected bullet bar keeps high-contrast target marker on accent background.
+	bullet := Spec{
+		Type:       ChartTypeBar,
+		Width:      44,
+		Height:     6,
+		XAxis:      XAxis{Labels: []string{"Frank"}},
+		YAxis:      YAxis{Min: f64(0)},
+		Data:       Data{Series: []Series{{Name: "sales", Color: "#2f855a", Values: []DataPoint{{X: "Frank", Y: 226, Mark: meta("frank")}}}}},
+		References: []Reference{{Category: "Frank", Value: 210}},
+		Options:    Options{Orientation: OrientationHorizontal, ShowValues: true},
+	}
+	bm, err := BuildInteractive(bullet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bm.Highlight("frank"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(ansi.Strip(bm.View()), "┃") {
+		t.Fatalf("missing target marker in selected bullet bar:\n%s", ansi.Strip(bm.View()))
+	}
+	bc := bm.model.(interface{ View() string })
+	_ = bc
+	// Verify raw ANSI does not pair yellow foreground with old green #2f855a (47;133;90) background on ┃.
+	if strings.Contains(bm.View(), "48;2;47;133;90") {
+		t.Fatalf("selected bullet target retained unselected green background: %q", bm.View())
+	}
+
+	// 2. Combo line crossing over bar dims/brightens according to line vs bar selection.
+	combo := Spec{
+		Type:   ChartTypeBar,
+		Width:  44,
+		Height: 12,
+		XAxis:  XAxis{Labels: []string{"A", "B"}},
+		Y2Axis: &YAxis{Min: f64(0), Max: f64(100)},
+		Data: Data{Series: []Series{
+			{Name: "bar", Type: "bar", Color: "#4e79a7", Values: []DataPoint{{Y: 100, Mark: meta("barA")}, {Y: 100, Mark: meta("barB")}}},
+			{Name: "line", Type: "line", Color: "#f28e2c", YAxis: YAxisRight, Values: []DataPoint{{Y: 50, Mark: meta("lineA")}, {Y: 50, Mark: meta("lineB")}}},
+		}},
+	}
+	cm, err := BuildInteractive(combo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cm.Highlight("lineA"); err != nil {
+		t.Fatal(err)
+	}
+	// Crossing Braille cells must stay bright (not faint) when lineA is selected.
+	if strings.Contains(cm.View(), "\x1b[2;38;2;242;142;44") {
+		t.Fatalf("selected combo line stroke was dimmed over unselected bar: %q", cm.View())
+	}
+	// Conversely, selecting barA must dim the unselected line stroke where it crosses the bar.
+	cm.Clear()
+	if _, err := cm.Highlight("barA"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(cm.View(), "\x1b[2;38;2;242;142;44") {
+		t.Fatalf("unselected combo line stroke was not dimmed over selected bar: %q", cm.View())
+	}
+
+	// 3. Uncolored multi-series line chart dims the unselected series.
+	uncolored := Spec{
+		Type:   ChartTypeLine,
+		Width:  40,
+		Height: 10,
+		YAxis:  YAxis{Min: f64(0), Max: f64(10)},
+		Data: Data{Series: []Series{
+			{Name: "top", Values: []DataPoint{{X: 0., Y: 9, Mark: meta("t0")}, {X: 10., Y: 9, Mark: meta("t1")}}},
+			{Name: "bot", Values: []DataPoint{{X: 0., Y: 1, Mark: meta("b0")}, {X: 10., Y: 1, Mark: meta("b1")}}},
+		}},
+	}
+	um, err := BuildInteractive(uncolored)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := um.Highlight("t0"); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(um.View(), "\x1b[2m") && !strings.Contains(um.View(), "\x1b[2;") {
+		t.Fatalf("unselected uncolored line series did not dim: %q", um.View())
+	}
+}

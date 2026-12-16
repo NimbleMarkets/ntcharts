@@ -139,10 +139,10 @@ func (m *CategoricalModel) applyNiceRanges() {
 	if !m.data.Options.NiceTicks || m.GraphHeight() < 1 {
 		return
 	}
-	if m.data.YAxis.Scale != ScaleLog {
+	if m.data.YAxis.Scale != ScaleLog && !preserveReversedPositivePin(m.data.YAxis) {
 		m.SetNiceYRange(m.raw.min, m.raw.max)
 	}
-	if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog {
+	if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog && (m.data.Y2Axis == nil || !preserveReversedPositivePin(*m.data.Y2Axis)) {
 		m.SetNiceY2Range(m.raw.min2, m.raw.max2)
 	}
 }

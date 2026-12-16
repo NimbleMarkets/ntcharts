@@ -565,20 +565,39 @@ func (m *InteractiveModel) draw() error {
 			}
 		}
 	}
+	combo, isCombo := built.(*ComboModel)
+	isBrailleRune := func(r rune) bool {
+		return r >= runes.BrailleBlockOffset && r <= runes.BrailleBlockOffset+0xff
+	}
 	// On line/timeseries/combo charts, dim unselected Braille line segments when
 	// any mark is selected so selected series stand out clearly.
-	if len(m.selected) > 0 && (m.spec.Type == ChartTypeLine || m.spec.Type == ChartTypeTimeSeries || IsCategoricalCombo(m.spec)) {
-		activeSeries := map[int]bool{}
-		for _, v := range m.marks {
-			if m.selected[v.ID] && v.Series >= 0 {
-				activeSeries[v.Series] = true
+	activeSeries := map[int]bool{}
+	for _, v := range m.marks {
+		if m.selected[v.ID] && v.Series >= 0 {
+			activeSeries[v.Series] = true
+		}
+	}
+	if len(m.selected) > 0 && (m.spec.Type == ChartTypeLine || m.spec.Type == ChartTypeTimeSeries || isCombo) {
+		activeStrokeCells := map[canvas.Point]bool{}
+		for pt, idxs := range cells {
+			for _, idx := range idxs {
+				if activeSeries[m.marks[idx].Series] && (!isCombo || m.marks[idx].Series == combo.data.LineIndex) {
+					activeStrokeCells[pt] = true
+				}
+			}
+		}
+		for pt, idxs := range segments {
+			for _, idx := range idxs {
+				if activeSeries[m.marks[idx].Series] {
+					activeStrokeCells[pt] = true
+				}
 			}
 		}
 		activeColors := map[color.Color]bool{}
 		for idx := range activeSeries {
-			if idx < len(m.spec.Data.Series) {
+			if idx < len(m.spec.Data.Series) && (!isCombo || idx == combo.data.LineIndex) {
 				fg := seriesStyle(m.spec.Data.Series[idx], idx, m.spec.Theme).GetForeground()
-				if fg != nil {
+				if _, noCol := fg.(lipgloss.NoColor); fg != nil && !noCol {
 					activeColors[fg] = true
 				}
 			}
@@ -587,9 +606,9 @@ func (m *InteractiveModel) draw() error {
 			for x := 0; x < c.Width(); x++ {
 				p := canvas.Point{X: x, Y: y}
 				cell := c.Cell(p)
-				if cell.Rune >= runes.BrailleBlockOffset && cell.Rune <= runes.BrailleBlockOffset+0xff {
+				if isBrailleRune(cell.Rune) {
 					fg := cell.Style.GetForeground()
-					if fg == nil || !activeColors[fg] {
+					if !activeStrokeCells[p] && (fg == nil || !activeColors[fg]) {
 						c.SetCellStyle(p, cell.Style.Faint(true))
 					}
 				}
@@ -597,12 +616,35 @@ func (m *InteractiveModel) draw() error {
 		}
 	}
 	for p, indices := range cells {
+		cell := c.Cell(p)
+		// On a ComboModel, a Braille cell painted over a bar displays the line
+		// stroke, not the bar underneath: style it according to the line series.
+		if isCombo && isBrailleRune(cell.Rune) {
+			lineSel, lineFoc := false, false
+			for _, i := range indices {
+				if m.marks[i].Series == combo.data.LineIndex {
+					lineSel = lineSel || m.selected[m.marks[i].ID]
+					lineFoc = lineFoc || i == m.focus
+				}
+			}
+			if !lineSel && !lineFoc {
+				if len(m.selected) > 0 && !activeSeries[combo.data.LineIndex] {
+					c.SetCellStyle(p, cell.Style.Faint(true))
+				}
+				continue
+			}
+			accent := lipgloss.Color("14")
+			if lineSel {
+				accent = lipgloss.Color("11")
+			}
+			c.SetCellStyle(p, cell.Style.Faint(false).Bold(true).Foreground(accent))
+			continue
+		}
 		selected, focused := false, false
 		for _, i := range indices {
 			selected = selected || m.selected[m.marks[i].ID]
 			focused = focused || i == m.focus
 		}
-		cell := c.Cell(p)
 		style := cell.Style
 		if len(m.selected) > 0 && !selected {
 			style = style.Faint(true)
@@ -613,8 +655,14 @@ func (m *InteractiveModel) draw() error {
 				accent = lipgloss.Color("11")
 			}
 			style = style.Faint(false).Bold(true)
+			bg := cell.Style.GetBackground()
+			_, noBg := bg.(lipgloss.NoColor)
 			if m.spec.Type == ChartTypeHeatmap {
 				style = style.Background(accent)
+			} else if bg != nil && !noBg && cell.Rune != runes.FullBlock {
+				// Target markers (┃ / ━) painted over a filled bar carry the bar's
+				// fill as their background; use dark ink on the accent background.
+				style = style.Foreground(lipgloss.Color("0")).Background(accent)
 			} else {
 				style = style.Foreground(accent)
 			}
@@ -626,11 +674,22 @@ func (m *InteractiveModel) draw() error {
 	// Choose topmost/leftmost cells deterministically, independent of map order.
 	anchors := map[int]canvas.Point{}
 	for p, indices := range cells {
+		braille := isCombo && isBrailleRune(c.Cell(p).Rune)
 		for _, i := range indices {
 			if !m.selected[m.marks[i].ID] && i != m.focus {
 				continue
 			}
 			old, exists := anchors[i]
+			if isCombo && m.marks[i].Series == combo.data.BarIndex {
+				oldBraille := exists && isBrailleRune(c.Cell(old).Rune)
+				if exists && braille && !oldBraille {
+					continue
+				}
+				if exists && !braille && oldBraille {
+					anchors[i] = p
+					continue
+				}
+			}
 			if !exists || p.Y < old.Y || (p.Y == old.Y && p.X < old.X) {
 				anchors[i] = p
 			}
@@ -660,7 +719,6 @@ func (m *InteractiveModel) draw() error {
 			add(pt, i)
 		}
 	}
-	combo, isCombo := built.(*ComboModel)
 	for pt, indices := range cells {
 		if len(indices) < 2 {
 			continue

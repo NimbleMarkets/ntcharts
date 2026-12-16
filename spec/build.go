@@ -284,11 +284,11 @@ func valueRoom(s Spec, data []barchart.BarData, display []string, horizontal boo
 		hi, lo = math.Max(hi, pos), math.Min(lo, neg)
 		textW = max(textW, ansi.StringWidth(format(total)))
 	}
-	// A target may land beyond the longest bar. Reserve enough space for
-	// the whole value label beyond it before the scale is fixed.
+	// A target or plot-wide reference rule may land beyond the longest bar.
+	// Reserve enough space for the whole value label beyond it before fixing scale.
 	if horizontal {
 		for _, ref := range s.References {
-			if ref.Category != "" && (ref.Axis == "" || ref.Axis == ReferenceAxisY) {
+			if ref.Axis == "" || ref.Axis == ReferenceAxisY {
 				hi, lo = max(hi, ref.Value), min(lo, ref.Value)
 			}
 		}
@@ -495,6 +495,14 @@ func newY2Axis(s Spec, a yAxisRef, min, max float64) linechart.Axis {
 	return axis
 }
 
+// preserveReversedPositivePin reports whether a reversed Y axis has a
+// positive minimum pin (such as Rank 1..N on a Bump Chart) that nice-range
+// widening must not expand across zero into a non-existent rank 0, while
+// keeping nice-tick positioning so labels land on exact rank rows.
+func preserveReversedPositivePin(a YAxis) bool {
+	return a.Reverse && a.Min != nil && *a.Min > 0
+}
+
 // niceYRange widens linear Y ranges of a line or scatter model to whole ticks
 // under Options.NiceTicks (see linechart.Model.SetNiceYRange) and returns the
 // left Y range; otherwise, or on a log left axis, min and max are returned
@@ -504,11 +512,13 @@ func niceYRange(s Spec, m *linechart.Model, logY bool, min, max float64) (float6
 	if !s.Options.NiceTicks {
 		return min, max
 	}
-	if !logY {
+	if !logY && !preserveReversedPositivePin(s.YAxis) {
 		m.SetNiceYRange(min, max)
 		min, max = m.MinY(), m.MaxY()
 	}
-	niceY2Range(m)
+	if s.Y2Axis == nil || !preserveReversedPositivePin(*s.Y2Axis) {
+		niceY2Range(m)
+	}
 	return min, max
 }
 
@@ -527,13 +537,17 @@ func niceTimeY(s Spec, m *timeserieslinechart.Model, logY bool) {
 	}
 	m.SetNiceTicks(false, true)
 	if logY {
-		if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog {
+		if a, ok := m.Y2Axis(); ok && a.Scale != linechart.ScaleLog && (s.Y2Axis == nil || !preserveReversedPositivePin(*s.Y2Axis)) {
 			m.SetNiceY2Range(a.Min, a.Max)
 		}
 		return
 	}
-	niceY2Range(&m.Model) // before SetNiceYRange, which rescales the data
-	m.SetNiceYRange(m.MinY(), m.MaxY())
+	if s.Y2Axis == nil || !preserveReversedPositivePin(*s.Y2Axis) {
+		niceY2Range(&m.Model) // before SetNiceYRange, which rescales the data
+	}
+	if !preserveReversedPositivePin(s.YAxis) {
+		m.SetNiceYRange(m.MinY(), m.MaxY())
+	}
 }
 
 // rawYRanges holds the un-widened left and right Y bounds of a chart before
