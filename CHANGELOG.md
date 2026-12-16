@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v2.11.0 (unreleased)
+## v2.11.0 (2026-12-15)
 
  * feat(spec): Add range, floating-base, dumbbell, and summary-whisker bars (`DataPoint.Y0`, `Low`, `Mid`, `High`, `StartSymbol`, `EndSymbol`, `spec.IsRangeBar`, `*spec.RangeBarModel`) for vertical and horizontal Waterfall, Gantt, Ranged Dot, and Boxplot charts.
  * feat(spec): Add numeric X pins (`XAxis.Min`, `XAxis.Max`), linear axis reversal (`XAxis.Reverse`, `YAxis.Reverse`), axis and tick-label visibility (`Show`, `ShowLabels`), line vertex symbols (`Series.Symbol` on `ChartTypeLine`), `LegendSeriesEnd` (`"series-end"`), plot-wide and per-category reference rules/targets (`Spec.References`), and stepped heatmap colour classes (`HeatData.Breaks`).
