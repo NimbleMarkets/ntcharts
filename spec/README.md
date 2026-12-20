@@ -78,7 +78,7 @@ sample with weekend gaps, terminal rendering and optional HTML export.
 
 | Chart type            | `Build()` (terminal)                                              | `echarts.ToECharts()` (web) |
 | ---------------------- | ------------------------------------------------------------------ | :------------------: |
-| `ChartTypeBar`         | full — stacked + horizontal; categorical bar/line combo; grouped bars unsupported | grouped, stacked, horizontal and categorical bar/line combo; range bars unsupported |
+| `ChartTypeBar`         | stacked, horizontal, range and categorical bar/line combo | grouped, stacked, horizontal, range and categorical bar/line combo |
 | `ChartTypeTimeSeries`  | full                                                                | full |
 | `ChartTypeLine`        | full — connected braille lines on `*linechart.Model`                  | numeric and categorical X |
 | `ChartTypeScatter`     | full                                                                | numeric and categorical X |
@@ -90,7 +90,7 @@ sample with weekend gaps, terminal rendering and optional HTML export.
 
 Scaffolded chart types return a clear `not yet implemented` error today.
 
-Pure multi-series `ChartTypeBar` is stacked-only in the terminal because `barchart.Model` has no
+Ordinary multi-series `ChartTypeBar` is stacked-only in the terminal because `barchart.Model` has no
 grouped/side-by-side rendering mode: a `Spec` with more than one `Series` must
 set `Options.Stacked = true`, or `Build` returns an error instead of silently
 stacking series a caller may have expected to be grouped side by side.
@@ -99,8 +99,18 @@ Both surfaces draw horizontal bars in input order from top to bottom with
 the category title on `XAxis`, and value bounds and the value title on
 `YAxis`. The web adapter moves these settings with the axes. It groups
 series by default and stacks them when `Options.Stacked` is true.
-Range bars (`spec.IsRangeBar`) return an error on the web because an
-ordinary bar would lose the start value or summary markers.
+
+For **range bars**, set `DataPoint.Y0` to the start and `Y` to the end.
+Both surfaces draw descending spans and spans that cross zero. A point without
+`Y0` starts at zero, useful for waterfall totals. Use horizontal orientation
+for a Gantt chart. Set `StartSymbol` and `EndSymbol` for connected dots, or
+supply `Low` and `High` for whiskers and `Mid` for a median. Multiple ranges
+in one category appear side by side. Use a single linear value axis.
+
+The terminal builds a `*spec.RangeBarModel`. The web adapter returns a
+`*charts.Bar` with custom series. Use its `Render` method to emit the
+JavaScript drawing function, as in `ExampleToECharts_rangeBar`.
+A modular Apache ECharts build must include the custom series renderer.
 
 `ChartTypeOHLC` is built on `timeserieslinechart.Model` the same way
 `ChartTypeTimeSeries` is: `buildOHLC` pushes `open`/`high`/`low`/`close`
@@ -142,9 +152,9 @@ both:
 
 | Spec option | Terminal (`Build`) | Web (`ToECharts`) |
 | --- | --- | --- |
-| `Options.Stacked` (bar) | honoured — required (else error) when a bar `Spec` has more than one `Series` | honoured — grouped by default |
+| `Options.Stacked` (ordinary bar) | honoured — required (else error) when a bar `Spec` has more than one `Series` | honoured — grouped by default |
 | `Options.Orientation` (bar) | honoured via `barchart.WithHorizontalBars()` | honoured — category order runs top to bottom for horizontal bars |
-| `XAxis.Scale` / `YAxis.Scale` = `"log"` | honoured — Y for line, scatter, timeseries, ohlc; X for line, scatter. A `Build` error for X on timeseries/ohlc (time axis), for either axis on bar, heatmap, sparkline, and for any value or pin `<= 0` — see "Logarithmic axes" below | honoured for numeric axes on line and scatter charts; other web charts retain their existing linear or category scales |
+| `XAxis.Scale` / `YAxis.Scale` = `"log"` | honoured — Y for line, scatter, timeseries, ohlc; X for line, scatter. A `Build` error for X on timeseries/ohlc (time axis), for either axis on bar, heatmap, sparkline, and for any value or pin `<= 0` — see "Logarithmic axes" below | honoured for numeric axes on line and scatter charts; range bars reject log scales, other web charts retain their existing linear or category scales |
 | `YAxis.Min` / `YAxis.Max`, one-sided (line, scatter, timeseries, ohlc) | honoured — see "One-sided Y-axis pins" below | honoured — ECharts auto-scales the unset bound natively |
 | `Y2Axis` / `Series.YAxis = "right"` (line, scatter, timeseries) | honoured — a right-hand Y axis with the same pin, log and format rules as `YAxis`; its labels take the first right-hand series' colour; a `Build` error on bar, ohlc, heatmap, sparkline — see "Dual Y axes" below | honoured for line, scatter and timeseries; timeseries ignore `Format` and `Scale`; bar charts require a categorical combo to use a second axis |
 | `Series.Type = "bar"` in a timeseries | mixed bar/line time series return an error | overlaid as real bars on the axis its `y_axis` names — **no longer given its own axis implicitly** (v2.8.0); set `y_axis: "right"` and a `y2_axis` for the old look |
@@ -152,14 +162,14 @@ both:
 | `Show` / `ShowLabels` on axes | controls axis and tick visibility on supported charts | honoured on the configured axes, including the bottom time axis with OHLC volume |
 | `YAxis.Reverse` / `Y2Axis.Reverse` | reverses linear Y axes on line, scatter and timeseries charts | inverts each configured value axis independently |
 | `XAxis.TickLabels` (bar, combo, categorical line/scatter) | honoured — `TickLabels[i]` is drawn under category `i` in place of `Labels[i]`; an empty entry draws nothing and the label before it may run on across it | honoured for bars, combos and categorical line/scatter; the formatter leaves category names intact for tooltips |
-| `Options.ShowValues` (bar) | honoured — each bar's total is printed past its end, formatted by `YAxis.Format` (or compactly, e.g. `1.8k`, when that is unset); an unpinned range is widened to make room; a value that does not fit is left out | **ignored** |
+| `Options.ShowValues` (bar) | honoured — each bar's total is printed past its end, formatted by `YAxis.Format` (or compactly, e.g. `1.8k`, when that is unset); an unpinned range is widened to make room; a value that does not fit is left out | range bars show the formatted end value, ordinary bars ignore this option |
 | `Series.Symbol` (scatter, categorical scatter) | honoured — one single-width rune, default `•`; anything else fails `Validate` | **ignored** |
 | `Options.ZeroLine` (line, scatter, categorical line/scatter) | honoured — a dashed line at Y = 0 when the linear Y range crosses zero | **ignored** |
 | `Options.NiceTicks` (line, scatter, timeseries, ohlc, combo, categorical line/scatter) | honoured — linear value axes are labelled at round values and the Y range is widened to whole ticks, pinned bounds included, refitting on `Resize` (native `*linechart.Model` and single-pane OHLC still require rebuilding or redrawing marks on resize); log, time and category axes keep their own labels | **ignored** — ECharts picks its own round ticks |
 | `Options.LegendPosition` | the host draws the legend | `top` and `bottom` position a visible legend; `none` overrides `ShowLegend`; `series-end` uses default placement |
 | `Options.CandleStyle` (ohlc) | honoured — `""` or `CandleStyleLine` renders box-drawing line runes, `CandleStyleBlock` renders solid block bodies; unknown values error | **ignored** — terminal-only; ECharts renders native candlesticks |
 | `Series.OHLC` count vs. chart width (ohlc) | candles render at time-scaled X positions across the full graph width with an automatically chosen, density-based body width (odd, capped at 7); dense series overdraw rather than dropping points | ordered category slots; ECharts chooses candle widths |
-| `YAxis.Min` / `YAxis.Max` (bar) | forwarded to `barchart.WithMinValue()` / `WithMaxValue()`; positive minima clamp to zero; a lone pin leaves the other bound auto-scaled by the model; explicit `Min > Max` is a `Build` error | honoured on the value axis, including horizontal bars |
+| `YAxis.Min` / `YAxis.Max` (ordinary bar) | forwarded to `barchart.WithMinValue()` / `WithMaxValue()`; positive minima clamp to zero; a lone pin leaves the other bound auto-scaled by the model; explicit `Min > Max` is a `Build` error | honoured on the value axis, including horizontal bars |
 | `YAxis.Min` (sparkline) | **ignored** — `sparkline.Model` has no Y-minimum concept, only `WithMaxValue` | N/A — `ToECharts()` is scaffold-only |
 | `YAxis.Max` (sparkline) | honoured via `sparkline.WithMaxValue()` when set; otherwise auto-scales | N/A — `ToECharts()` is scaffold-only |
 | `Data.Series` (sparkline) | **requires exactly one** — multiple series error (like grouped bars) | N/A — `ToECharts()` is scaffold-only |
@@ -173,7 +183,7 @@ both:
 | `Data.XAxisData` (bar, line, scatter, timeseries) | resolves omitted point X values; explicit point X takes precedence | honoured for bar, line, scatter and timeseries |
 | `Data.Series` / `Series.Color` (ohlc) | exactly one series required; `Series.Color` ignored in favour of up/down palette slots | exactly one series; up/down palette slots match terminal |
 | `Theme.Palette` (bar, line, scatter, timeseries, sparkline) | fallback for series without `Series.Color` | honoured for bar, line, scatter and timeseries |
-| `XAxis.Format` / `YAxis.Format` (bar, heatmap, sparkline) | **ignored** | **ignored** for bar and heatmap; sparkline is scaffold-only |
+| `XAxis.Format` / `YAxis.Format` (ordinary bar, heatmap, sparkline) | **ignored** | **ignored** for bar and heatmap; sparkline is scaffold-only |
 | `XAxis.Labels` | honoured for bar, categorical line/scatter, Combo, and heatmap; **ignored** by numeric/time builders | honoured for bar, combo, heatmap and categorical line/scatter; **ignored** for timeseries |
 | `YAxis.Min` / `YAxis.Max` (heatmap) | **ignored** — use `Heat.MinValue` / `Heat.MaxValue` for the colour domain | same |
 | `DataPoint.Size` | **ignored** everywhere — accepted by the schema, drawn as fixed-size markers on every surface | **ignored** everywhere |
@@ -182,7 +192,7 @@ both:
 | `Title` / `Subtitle` | **ignored** — the terminal models draw no title; the host TUI is expected to place one (e.g. flint-tui's status line) | honoured — ECharts title/subtitle |
 | `Options.ShowLegend` / `Options.ShowGrid` | **ignored** — no terminal model draws a legend or background grid | honoured |
 | `Theme.Background` / `Theme.Foreground` | **ignored** — the terminal inherits the host's colours; only `Theme.Palette` (series colours) and `Theme.Gradient` (heatmap) are read | `Background` honoured as the canvas colour; `Foreground` ignored |
-| `XAxis.Type` | line/scatter use ordered slots for `category` and numeric X otherwise; other builders infer the axis kind | same for line/scatter; vertical bars respect the declared type, horizontal bars use categories and timeseries use time |
+| `XAxis.Type` | line/scatter use ordered slots for `category` and numeric X otherwise; other builders infer the axis kind | same for line/scatter; ordinary vertical bars respect the declared type, horizontal bars use categories and timeseries use time |
 | `Series.Type` | validated (empty or a known chart type), otherwise **ignored**; timeseries series all use braille lines | `"bar"` inside a `timeseries` spec overlays real bars (see the row above for which axis) |
 
 Fields belonging to another chart family are ignored: `Heat` outside heatmaps,
@@ -448,7 +458,7 @@ if err != nil { /* ... */ }
 // web is *charts.Bar — call web.Render(w) to produce HTML
 ```
 
-Multi-series bar charts must set `Options.Stacked = true` (see Status above);
+Ordinary multi-series bar charts must set `Options.Stacked = true` (see Status above);
 without it, `Build` returns an error rather than silently stacking series.
 
 For line, scatter, and heatmap examples see `ExampleBuild_line`,

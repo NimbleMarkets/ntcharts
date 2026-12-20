@@ -13,6 +13,10 @@
 // consumers of github.com/NimbleMarkets/ntcharts/v2/spec are unaffected.
 //
 // ToECharts supports bar, heatmap, time series, OHLC, line and scatter charts.
+// For floating bars, set DataPoint.Y0 and Y to the start and end. Use
+// horizontal orientation for a Gantt chart, StartSymbol and EndSymbol for
+// ranged dots, or Low, Mid and High for box plots. Render the returned
+// *charts.Bar to include the custom series drawing function.
 // Heatmaps accept a row-major matrix or sparse cells. Set HeatData.Breaks
 // for discrete color classes or omit it for a continuous gradient.
 // For line and scatter charts, use spec.XAxisCategory for ordered slots

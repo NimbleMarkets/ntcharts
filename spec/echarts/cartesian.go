@@ -213,15 +213,19 @@ func resolveCategories(s spec.Spec) (*categoryIndex, error) {
 	}
 	c := &categoryIndex{slots: make(map[string]int)}
 	for _, name := range labels {
-		if _, ok := c.slots[name]; ok {
+		if _, ok := c.slots[name]; !ok {
+			c.slots[name] = len(c.labels)
+		} else if s.Type != spec.ChartTypeBar {
 			return nil, fmt.Errorf("echarts: duplicate category %q", name)
 		}
-		c.slots[name] = len(c.labels)
 		c.labels = append(c.labels, name)
 	}
 	if len(labels) == 0 {
 		for _, ser := range s.Data.Series {
 			for _, p := range ser.Values {
+				if s.Type == spec.ChartTypeBar && p.X == nil {
+					continue // range bars allow mixed named and positional items
+				}
 				name, ok := p.X.(string)
 				if !ok {
 					return nil, fmt.Errorf("echarts: categorical points require string X values or explicit labels")
@@ -232,6 +236,9 @@ func resolveCategories(s spec.Spec) (*categoryIndex, error) {
 				}
 			}
 		}
+	}
+	if len(c.labels) == 0 && s.Type == spec.ChartTypeBar {
+		c.labels = spec.DeriveBarLabels(s.Data)
 	}
 	if len(c.labels) == 0 {
 		return nil, fmt.Errorf("echarts: categorical chart requires category labels")

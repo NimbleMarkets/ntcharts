@@ -2,10 +2,11 @@
 
 ## Unreleased
 
+ * feat(echarts): Render floating bars, waterfalls, Gantt charts, ranged dots and box plots with endpoint labels and summary whiskers.
  * feat(echarts): Export matrix and sparse heatmaps with top-down row labels, continuous colour scales, and stepped classes from `Heat.Breaks`.
  * fix(spec): Preserve exact heatmap colours when the gradient supplies one stop per class.
  * feat(echarts): Export numeric and categorical line and scatter charts with sparse line gaps, repeated scatter observations, dual Y axes, axis bounds, reversed axes, log scales and numeric label formats.
- * feat(echarts): Support stacked and horizontal bars, custom category ticks, axis and label visibility, reversed value axes, and legend placement. Range bars now return an error on web export to avoid dropping their start values or summary markers.
+ * feat(echarts): Support stacked and horizontal bars, custom category ticks, axis and label visibility, reversed value axes, and legend placement.
  * docs: Show price scaling and Bubble Tea v2 resizing in runnable examples. Clarify bar direction, automatic widths, and range options.
  * docs: Ship runnable chart examples and short `go doc` snippets in the main module. Link to the repository for demos and assets in separate modules.
 

@@ -70,41 +70,13 @@ func ToECharts(s spec.Spec) (any, error) {
 // toEChartsBar produces a go-echarts Bar chart that mirrors the Spec.
 func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
 	if spec.IsRangeBar(s) {
-		return nil, fmt.Errorf("echarts: range bars are not yet implemented")
+		return toEChartsRangeBar(s)
 	}
-	bar := charts.NewBar()
 	labels := s.XAxis.Labels
 	if len(labels) == 0 {
 		labels = spec.DeriveBarLabels(s.Data)
 	}
-	horizontal := s.Options.Orientation == spec.OrientationHorizontal
-	kind := s.XAxis.Type
-	if horizontal || kind == "" {
-		kind = spec.XAxisCategory
-	}
-	category := xAxisOpt(s.XAxis, kind)
-	value := yAxisOpt(s.YAxis, "")
-	if horizontal {
-		// XYReversal moves only the data during Validate. Move the axis
-		// settings too, and put the first category at the top as in barchart.
-		bar.XYReversal()
-		bar.SetGlobalOptions(
-			charts.WithXAxisOpts(opts.XAxis{
-				Type: value.Type, Name: value.Name, Min: value.Min, Max: value.Max,
-				Inverse: value.Inverse, Show: value.Show, AxisLabel: value.AxisLabel,
-			}),
-			charts.WithYAxisOpts(opts.YAxis{
-				Type: category.Type, Name: category.Name, Data: labels,
-				Inverse: opts.Bool(true), Show: category.Show, AxisLabel: category.AxisLabel,
-			}),
-		)
-	} else {
-		category.Data = labels
-		bar.SetGlobalOptions(charts.WithXAxisOpts(category), charts.WithYAxisOpts(value))
-	}
-	bar.SetGlobalOptions(titleOpt(s), initOpt(s), legendOpt(s), gridOpt(s), charts.WithColorsOpts(s.Theme.Palette))
-	bar.SetXAxis(labels)
-
+	bar := newBarChart(s, labels, yAxisOpt(s.YAxis, ""))
 	var seriesOpts []charts.SeriesOpts
 	if s.Options.Stacked {
 		seriesOpts = append(seriesOpts, charts.WithBarChartOpts(opts.BarChart{Stack: "total"}))
@@ -122,6 +94,43 @@ func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
 	}
 
 	return bar, nil
+}
+
+// newBarChart shares category order, axis orientation and styling between
+// ordinary bars and custom range marks.
+func newBarChart(s spec.Spec, labels []string, value opts.YAxis) *charts.Bar {
+	bar := charts.NewBar()
+	horizontal := s.Options.Orientation == spec.OrientationHorizontal
+	kind := s.XAxis.Type
+	if horizontal || kind == "" {
+		kind = spec.XAxisCategory
+	}
+	category := xAxisOpt(s.XAxis, kind)
+	if s.XAxis.Reverse {
+		category.Inverse = opts.Bool(true)
+	}
+	if horizontal {
+		// XYReversal moves only the data during Validate. Move the axis
+		// settings too, and put the first category at the top as in barchart.
+		bar.XYReversal()
+		bar.SetGlobalOptions(
+			charts.WithXAxisOpts(opts.XAxis{
+				Type: value.Type, Name: value.Name, Min: value.Min, Max: value.Max,
+				Inverse: value.Inverse, Show: value.Show, AxisLabel: value.AxisLabel,
+			}),
+			charts.WithYAxisOpts(opts.YAxis{
+				Type: category.Type, Name: category.Name, Data: labels,
+				Inverse: opts.Bool(!s.XAxis.Reverse), Show: category.Show, AxisLabel: category.AxisLabel,
+			}),
+		)
+	} else {
+		category.Data = labels
+		bar.SetGlobalOptions(charts.WithXAxisOpts(category), charts.WithYAxisOpts(value))
+	}
+	bar.SetGlobalOptions(titleOpt(s), initOpt(s), legendOpt(s), gridOpt(s), charts.WithColorsOpts(s.Theme.Palette))
+	bar.SetXAxis(labels)
+
+	return bar
 }
 
 // toEChartsTimeSeries produces a go-echarts Line chart configured with a

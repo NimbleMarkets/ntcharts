@@ -121,11 +121,3 @@ func TestTimeSeriesAxisVisibilityAndReversal(t *testing.T) {
 		t.Fatal("axis or legend flags lost")
 	}
 }
-
-func TestRangeBarDoesNotLoseBase(t *testing.T) {
-	_, err := echarts.ToECharts(spec.Spec{Type: spec.ChartTypeBar, Width: 60, Height: 20,
-		Data: spec.Data{Series: []spec.Series{{Name: "duration", Values: []spec.DataPoint{{X: "A", Y0: f64(4), Y: 9}}}}}})
-	if err == nil || !strings.Contains(err.Error(), "range bars") {
-		t.Fatalf("got %v, want unsupported range bar error", err)
-	}
-}
