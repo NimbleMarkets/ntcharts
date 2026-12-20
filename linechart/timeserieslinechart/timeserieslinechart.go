@@ -20,6 +20,10 @@
 //	}
 //	m.Draw()
 //	fmt.Println(m.View())
+//
+// For price and candlestick examples, see example_test.go in this package.
+// For Bubble Tea v2, follow the same resize and redraw pattern shown in
+// barchart/bubbletea_example_test.go at the module root.
 package timeserieslinechart
 
 // https://en.wikipedia.org/wiki/Moving_average
