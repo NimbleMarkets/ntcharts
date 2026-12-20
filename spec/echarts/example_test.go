@@ -79,3 +79,26 @@ func ExampleToECharts_timeSeries() {
 	fmt.Printf("web: %T\n", web)
 	// Output: web: *charts.Line
 }
+
+// ExampleToECharts_categorical shows how the same observations make a
+// line with a gap or a scatter chart with two points.
+func ExampleToECharts_categorical() {
+	s := spec.Spec{
+		Width: 60, Height: 16,
+		XAxis: spec.XAxis{Type: spec.XAxisCategory, Labels: []string{"Before", "Middle", "After"}},
+		Data: spec.Data{Series: []spec.Series{{
+			Name: "Score", Values: []spec.DataPoint{{X: "Before", Y: 10}, {X: "After", Y: 30}},
+		}}},
+	}
+	for _, kind := range []spec.ChartType{spec.ChartTypeLine, spec.ChartTypeScatter} {
+		s.Type = kind
+		chart, err := echarts.ToECharts(s)
+		if err != nil {
+			panic(err)
+		}
+		fmt.Printf("%T\n", chart)
+	}
+	// Output:
+	// *charts.Line
+	// *charts.Scatter
+}

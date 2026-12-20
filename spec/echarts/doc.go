@@ -12,8 +12,8 @@
 // dependency is only pulled in by programs that render to the web. Terminal
 // consumers of github.com/NimbleMarkets/ntcharts/v2/spec are unaffected.
 //
-// Bar, TimeSeries and OHLC charts are implemented today;
-// every other chart type returns a "not yet implemented" error. See the
-// surface fidelity matrix in spec/README.md for which Spec options each
-// surface honours.
+// ToECharts supports bar, time series, OHLC, line and scatter charts.
+// For line and scatter charts, use spec.XAxisCategory for ordered slots
+// or leave the X axis type empty for numeric coordinates. Missing category
+// slots break lines, and scatter series can repeat a category.
 package echarts

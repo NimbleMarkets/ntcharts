@@ -20,6 +20,8 @@ import (
 // The concrete return type depends on Spec.Type:
 //
 //   - spec.ChartTypeBar         -> *charts.Bar
+//   - spec.ChartTypeLine        -> *charts.Line (numeric or categorical X)
+//   - spec.ChartTypeScatter     -> *charts.Scatter (numeric or categorical X)
 //   - spec.ChartTypeOHLC        -> *charts.Kline (optional volume grid)
 //   - spec.ChartTypeTimeSeries  -> *charts.Line (with "time" type X axis)
 //
@@ -50,11 +52,11 @@ func ToECharts(s spec.Spec) (any, error) {
 		return toEChartsTimeSeries(s)
 	case spec.ChartTypeOHLC:
 		return toEChartsOHLC(s)
-	case spec.ChartTypeLine,
-		spec.ChartTypeStreamline,
+	case spec.ChartTypeLine, spec.ChartTypeScatter:
+		return toEChartsCartesian(s)
+	case spec.ChartTypeStreamline,
 		spec.ChartTypeSparkline,
 		spec.ChartTypeHeatmap,
-		spec.ChartTypeScatter,
 		spec.ChartTypeCanvas:
 		return nil, fmt.Errorf("echarts: ToECharts for chart type %q is not yet implemented", s.Type)
 	default:
@@ -343,9 +345,63 @@ func xAxisOpt(a spec.XAxis, kind string) opts.XAxis {
 		// JavaScript by go-echarts. Encode quotes, spaces and the __f__ marker
 		// that go-echarts strips, then decode the array once per chart.
 		data, _ := json.Marshal(a.TickLabels)
-		encoded := strings.NewReplacer("+", "%20", "_", "%5F").Replace(url.QueryEscape(string(data)))
+		encoded := encodeJSString(string(data))
 		const formatter = "(function(labels){return function(v,i){return labels[i]||'';};})"
 		label = &opts.AxisLabel{Formatter: opts.FuncOpts(formatter + "(JSON.parse(decodeURIComponent('" + encoded + "')))")}
 	}
 	return opts.XAxis{Type: kind, Name: a.Title, Show: a.Show, AxisLabel: labelVisibility(label, a.ShowLabels)}
+}
+
+// Escape text embedded in single-quoted decodeURIComponent arguments.
+// go-echarts removes __f__ even inside raw JavaScript string literals.
+func encodeJSString(s string) string {
+	return strings.NewReplacer("+", "%20", "_", "%5F").Replace(url.QueryEscape(s))
+}
+
+func numericAxisLabel(f spec.Format, color string) (*opts.AxisLabel, error) {
+	label := &opts.AxisLabel{Show: opts.Bool(true), Color: color}
+	if f.IsZero() {
+		return label, nil
+	}
+	precision := -1
+	if f.Precision != nil {
+		precision = *f.Precision
+	}
+	if precision > 100 {
+		return nil, fmt.Errorf("echarts: axis precision must be <= 100")
+	}
+	if f.Kind == "time" {
+		return nil, fmt.Errorf("echarts: numeric axes do not support time formatting")
+	}
+	number := func(expr string, p int) string {
+		if p < 0 {
+			return "String(" + expr + ")"
+		}
+		return fmt.Sprintf("(%s).toFixed(%d)", expr, p)
+	}
+	expr := number("v", precision)
+	switch f.Kind {
+	case "percent":
+		if precision < 0 {
+			precision = 0
+		}
+		expr = number("v*100", precision) + "+'%'"
+	case "currency":
+		if precision < 0 {
+			precision = 2
+		}
+		symbol := f.Currency
+		if symbol == "" {
+			symbol = "$"
+		}
+		expr = "decodeURIComponent('" + encodeJSString(symbol) + "')+" + number("v", precision)
+	case "si":
+		if precision < 0 {
+			precision = 1
+		}
+		label.Formatter = opts.FuncOpts("function(v){var units=[[1e12,'T'],[1e9,'G'],[1e6,'M'],[1e3,'k']];for(var i=0;i<units.length;i++){if(Math.abs(v)>=units[i][0]){return " + number("v/units[i][0]", precision) + "+units[i][1];}}return " + number("v", precision) + ";}")
+		return label, nil
+	}
+	label.Formatter = opts.FuncOpts("function(v){return " + expr + ";}")
+	return label, nil
 }

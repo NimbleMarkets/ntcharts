@@ -13,6 +13,8 @@ import (
 
 func FuzzToECharts(f *testing.F) {
 	seeds := []string{
+		`{"type":"line","width":400,"height":300,"x_axis":{"type":"category","labels":["A","B","C"]},"data":{"series":[{"name":"s","values":[{"x":"C","y":2},{"x":"A","y":0}]}]}}`,
+		`{"type":"scatter","width":400,"height":300,"x_axis":{"type":"category"},"data":{"series":[{"name":"s","values":[{"x":"A","y":1},{"x":"A","y":2}]}]}}`,
 		`{"type":"bar","width":400,"height":300,"data":{"series":[{"name":"s1","values":[{"x":"A","y":10},{"x":"B","y":-5}]}]}}`,
 		`{"type":"bar","width":400,"height":300,"y2_axis":{"min":0,"max":100},"data":{"series":[{"name":"rev","type":"bar","values":[{"x":"Q1","y":20},{"x":"Q2","y":30}]},{"name":"growth","type":"line","y_axis":"right","values":[{"x":"Q1","y":15},{"x":"Q2","y":45}]}]}}`,
 		`{"type":"line","width":400,"height":300,"x_axis":{"scale":"log"},"y_axis":{"scale":"log"},"data":{"series":[{"name":"s1","values":[{"x":1,"y":1},{"x":10,"y":100}]}]}}`,

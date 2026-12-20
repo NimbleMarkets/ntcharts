@@ -117,11 +117,11 @@ func TestToEChartsBarDerivesLabelsAndColors(t *testing.T) {
 
 func TestToEChartsRejectsUnimplementedTypes(t *testing.T) {
 	_, err := echarts.ToECharts(spec.Spec{
-		Type: spec.ChartTypeScatter, Width: 60, Height: 20,
+		Type: spec.ChartTypeSparkline, Width: 60, Height: 20,
 		Data: spec.Data{Series: []spec.Series{{Name: "a", Values: []spec.DataPoint{{X: 1.0, Y: 2}}}}},
 	})
 	if err == nil {
-		t.Fatal("ToECharts(scatter) error = nil, want not-yet-implemented error")
+		t.Fatal("ToECharts(sparkline) error = nil, want not-yet-implemented error")
 	}
 }
 
