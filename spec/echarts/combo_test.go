@@ -23,6 +23,8 @@ func categoricalCombo() spec.Spec {
 
 func TestCategoricalComboWeb(t *testing.T) {
 	s := categoricalCombo()
+	hide := false
+	s.Y2Axis.ShowLabels = &hide
 	before, _ := json.Marshal(s)
 	result, err := echarts.ToECharts(s)
 	if err != nil {
@@ -31,6 +33,9 @@ func TestCategoricalComboWeb(t *testing.T) {
 	bar := result.(*charts.Bar)
 	if len(bar.MultiSeries) != 2 || bar.MultiSeries[0].Type != "bar" || bar.MultiSeries[1].Type != "line" || bar.MultiSeries[1].YAxisIndex != 1 {
 		t.Fatalf("wrong marks or axes: %+v", bar.MultiSeries)
+	}
+	if right := bar.YAxisList[1].AxisLabel; right == nil || right.Show == nil || *right.Show || right.Formatter == "" {
+		t.Fatal("hiding right labels lost the formatter or ignored visibility")
 	}
 	if bool(*bar.MultiSeries[1].ConnectNulls) {
 		t.Fatal("connected gaps")

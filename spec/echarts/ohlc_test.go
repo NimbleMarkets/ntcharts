@@ -23,6 +23,7 @@ func TestOHLCVolumeExport(t *testing.T) {
 		{T: "2026-01-05", O: 2, H: 3, L: 1, C: 1, V: &zero},
 		{T: "2026-01-06", O: 2, H: 3, L: 1, C: 2},
 	}}}}}
+	s.XAxis.ShowLabels = opts.Bool(false)
 	before, _ := json.Marshal(s)
 	got, err := echarts.ToECharts(s)
 	if err != nil {
@@ -31,6 +32,11 @@ func TestOHLCVolumeExport(t *testing.T) {
 	k := got.(*charts.Kline)
 	if len(k.GridList) != 2 || len(k.XAxisList) != 2 || len(k.YAxisList) != 2 {
 		t.Fatal("missing panel grids/axes")
+	}
+	for _, axis := range k.XAxisList {
+		if axis.AxisLabel == nil || axis.AxisLabel.Show == nil || *axis.AxisLabel.Show {
+			t.Fatal("hidden time labels must stay hidden on both grids")
+		}
 	}
 	if k.XAxisList[1].GridIndex != 1 || k.YAxisList[1].GridIndex != 1 {
 		t.Fatal("wrong grid indexes")

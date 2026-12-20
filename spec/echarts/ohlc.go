@@ -45,8 +45,10 @@ func toEChartsOHLC(s spec.Spec) (*charts.Kline, error) {
 		volumes[i] = opts.BarData{Value: p.V, ItemStyle: &opts.ItemStyle{Color: color}}
 	}
 	k := charts.NewKLine()
+	// Timestamps supply the categories, not user-provided category ticks.
+	x := opts.XAxis{Type: spec.XAxisCategory, Name: s.XAxis.Title, Show: s.XAxis.Show, AxisLabel: labelVisibility(nil, s.XAxis.ShowLabels)}
 	k.SetGlobalOptions(titleOpt(s), initOpt(s), legendOpt(s), gridOpt(s),
-		charts.WithXAxisOpts(opts.XAxis{Type: "category", Name: s.XAxis.Title}),
+		charts.WithXAxisOpts(x),
 		charts.WithYAxisOpts(yAxisOpt(s.YAxis, "")),
 		charts.WithTooltipOpts(opts.Tooltip{Trigger: "axis"}))
 	k.SetXAxis(labels)
@@ -62,7 +64,8 @@ func toEChartsOHLC(s spec.Spec) (*charts.Kline, error) {
 	}
 	k.XAxisList[0].AxisLabel = &opts.AxisLabel{Show: opts.Bool(false)}
 	k.XAxisList[0].Name = ""
-	k.XAxisList = append(k.XAxisList, opts.XAxis{Type: "category", GridIndex: 1, Data: labels, Name: s.XAxis.Title})
+	x.GridIndex, x.Data = 1, labels
+	k.XAxisList = append(k.XAxisList, x)
 	k.YAxisList = append(k.YAxisList, opts.YAxis{Type: "value", GridIndex: 1, Name: "Volume", Min: 0})
 	k.AxisPointer = &opts.AxisPointer{Link: []opts.AxisPointerLink{{XAxisIndex: []int{0, 1}}}}
 	k.DataZoomList = []opts.DataZoom{{Type: "inside", XAxisIndex: []int{0, 1}, End: 100}}

@@ -26,8 +26,10 @@ func toEChartsCombo(s spec.Spec) (*charts.Bar, error) {
 	if err != nil {
 		return nil, err
 	}
+	left.AxisLabel = labelVisibility(left.AxisLabel, s.YAxis.ShowLabels)
+	right.AxisLabel = labelVisibility(right.AxisLabel, s.Y2Axis.ShowLabels)
 	bar := charts.NewBar()
-	bar.SetGlobalOptions(titleOpt(s), initOpt(s), legendOpt(s), gridOpt(s), charts.WithYAxisOpts(left), charts.WithXAxisOpts(opts.XAxis{Type: spec.XAxisCategory, Name: s.XAxis.Title}))
+	bar.SetGlobalOptions(titleOpt(s), initOpt(s), legendOpt(s), gridOpt(s), charts.WithYAxisOpts(left), charts.WithXAxisOpts(xAxisOpt(s.XAxis, spec.XAxisCategory)))
 	bar.ExtendYAxis(right)
 	bar.SetXAxis(c.Labels)
 	bars := make([]opts.BarData, len(c.Labels))

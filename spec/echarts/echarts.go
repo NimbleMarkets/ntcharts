@@ -3,7 +3,9 @@
 package echarts
 
 import (
+	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 	"time"
 
@@ -62,27 +64,46 @@ func ToECharts(s spec.Spec) (any, error) {
 
 // toEChartsBar produces a go-echarts Bar chart that mirrors the Spec.
 func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
+	if spec.IsRangeBar(s) {
+		return nil, fmt.Errorf("echarts: range bars are not yet implemented")
+	}
 	bar := charts.NewBar()
-
-	bar.SetGlobalOptions(
-		titleOpt(s),
-		initOpt(s),
-		legendOpt(s),
-		gridOpt(s),
-		charts.WithYAxisOpts(yAxisOpt(s.YAxis, "")),
-		charts.WithColorsOpts(s.Theme.Palette),
-		charts.WithXAxisOpts(opts.XAxis{
-			Type: defaultStr(s.XAxis.Type, spec.XAxisCategory),
-			Data: toAnySlice(s.XAxis.Labels),
-		}),
-	)
-
 	labels := s.XAxis.Labels
 	if len(labels) == 0 {
 		labels = spec.DeriveBarLabels(s.Data)
 	}
+	horizontal := s.Options.Orientation == spec.OrientationHorizontal
+	kind := s.XAxis.Type
+	if horizontal || kind == "" {
+		kind = spec.XAxisCategory
+	}
+	category := xAxisOpt(s.XAxis, kind)
+	value := yAxisOpt(s.YAxis, "")
+	if horizontal {
+		// XYReversal moves only the data during Validate. Move the axis
+		// settings too, and put the first category at the top as in barchart.
+		bar.XYReversal()
+		bar.SetGlobalOptions(
+			charts.WithXAxisOpts(opts.XAxis{
+				Type: value.Type, Name: value.Name, Min: value.Min, Max: value.Max,
+				Inverse: value.Inverse, Show: value.Show, AxisLabel: value.AxisLabel,
+			}),
+			charts.WithYAxisOpts(opts.YAxis{
+				Type: category.Type, Name: category.Name, Data: labels,
+				Inverse: opts.Bool(true), Show: category.Show, AxisLabel: category.AxisLabel,
+			}),
+		)
+	} else {
+		category.Data = labels
+		bar.SetGlobalOptions(charts.WithXAxisOpts(category), charts.WithYAxisOpts(value))
+	}
+	bar.SetGlobalOptions(titleOpt(s), initOpt(s), legendOpt(s), gridOpt(s), charts.WithColorsOpts(s.Theme.Palette))
 	bar.SetXAxis(labels)
 
+	var seriesOpts []charts.SeriesOpts
+	if s.Options.Stacked {
+		seriesOpts = append(seriesOpts, charts.WithBarChartOpts(opts.BarChart{Stack: "total"}))
+	}
 	for _, ser := range s.Data.Series {
 		items := make([]opts.BarData, 0, len(ser.Values))
 		for _, p := range ser.Values {
@@ -92,7 +113,7 @@ func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
 			}
 			items = append(items, item)
 		}
-		bar.AddSeries(ser.Name, items)
+		bar.AddSeries(ser.Name, items, seriesOpts...)
 	}
 
 	return bar, nil
@@ -141,10 +162,7 @@ func toEChartsTimeSeries(s spec.Spec) (*charts.Line, error) {
 		gridOpt(s),
 		charts.WithYAxisOpts(yAxisOpt(s.YAxis, "")),
 		charts.WithColorsOpts(s.Theme.Palette),
-		charts.WithXAxisOpts(opts.XAxis{
-			Type:      spec.XAxisTime,
-			AxisLabel: xAxisTimeLabelOpt(s.XAxis.Format.Layout),
-		}),
+		charts.WithXAxisOpts(xAxisOpt(s.XAxis, spec.XAxisTime)),
 	)
 	if s.Y2Axis != nil {
 		line.ExtendYAxis(yAxisOpt(*s.Y2Axis, "right"))
@@ -240,7 +258,16 @@ func initOpt(s spec.Spec) charts.GlobalOpts {
 
 // legendOpt toggles the legend according to Options.ShowLegend.
 func legendOpt(s spec.Spec) charts.GlobalOpts {
-	return charts.WithLegendOpts(opts.Legend{Show: opts.Bool(s.Options.ShowLegend)})
+	legend := opts.Legend{Show: opts.Bool(s.Options.ShowLegend)}
+	switch s.Options.LegendPosition {
+	case spec.LegendNone:
+		legend.Show = opts.Bool(false)
+	case spec.LegendTop:
+		legend.Top = "0"
+	case spec.LegendBottom:
+		legend.Bottom = "0"
+	}
+	return charts.WithLegendOpts(legend)
 }
 
 // gridOpt toggles the background grid according to Options.ShowGrid.
@@ -252,7 +279,10 @@ func gridOpt(s spec.Spec) charts.GlobalOpts {
 // Max pins when they are non-nil, and its position ("" for the default
 // left, "right" for a second axis).
 func yAxisOpt(a spec.YAxis, position string) opts.YAxis {
-	y := opts.YAxis{Type: spec.XAxisValue, Name: a.Title, Position: position}
+	y := opts.YAxis{Type: spec.XAxisValue, Name: a.Title, Position: position, Show: a.Show, AxisLabel: labelVisibility(nil, a.ShowLabels)}
+	if a.Reverse {
+		y.Inverse = opts.Bool(true)
+	}
 	if a.Min != nil {
 		y.Min = *a.Min
 	}
@@ -292,19 +322,30 @@ func xAxisTimeLabelOpt(layout string) *opts.AxisLabel {
 	return &opts.AxisLabel{Show: opts.Bool(true), Formatter: types.FuncStr(translated)}
 }
 
-// defaultStr returns v unless it is empty, in which case fallback is returned.
-func defaultStr(v, fallback string) string {
-	if v == "" {
-		return fallback
+// labelVisibility keeps an existing time or numeric formatter intact.
+func labelVisibility(label *opts.AxisLabel, show *bool) *opts.AxisLabel {
+	if show == nil {
+		return label
 	}
-	return v
+	if label == nil {
+		label = &opts.AxisLabel{}
+	}
+	label.Show = show
+	return label
 }
 
-// toAnySlice widens a []string to an []any (ECharts' XAxis.Data type).
-func toAnySlice(in []string) []any {
-	out := make([]any, len(in))
-	for i, v := range in {
-		out[i] = v
+func xAxisOpt(a spec.XAxis, kind string) opts.XAxis {
+	var label *opts.AxisLabel
+	if kind == spec.XAxisTime {
+		label = xAxisTimeLabelOpt(a.Format.Layout)
+	} else if kind == spec.XAxisCategory && len(a.TickLabels) > 0 {
+		// Keep category identity for tooltips. The formatter is embedded as raw
+		// JavaScript by go-echarts. Encode quotes, spaces and the __f__ marker
+		// that go-echarts strips, then decode the array once per chart.
+		data, _ := json.Marshal(a.TickLabels)
+		encoded := strings.NewReplacer("+", "%20", "_", "%5F").Replace(url.QueryEscape(string(data)))
+		const formatter = "(function(labels){return function(v,i){return labels[i]||'';};})"
+		label = &opts.AxisLabel{Formatter: opts.FuncOpts(formatter + "(JSON.parse(decodeURIComponent('" + encoded + "')))")}
 	}
-	return out
+	return opts.XAxis{Type: kind, Name: a.Title, Show: a.Show, AxisLabel: labelVisibility(label, a.ShowLabels)}
 }

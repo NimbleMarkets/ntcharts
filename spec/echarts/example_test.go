@@ -23,18 +23,19 @@ func ExampleToECharts() {
 			Type:   spec.XAxisCategory,
 			Labels: []string{"Q1", "Q2", "Q3", "Q4"},
 		},
-		Data: spec.Data{
-			Series: []spec.Series{{
-				Name:  "Revenue",
-				Color: "#22aadd",
-				Values: []spec.DataPoint{
-					{Y: 120}, {Y: 180}, {Y: 95}, {Y: 210},
-				},
-			}},
-		},
-		Options: spec.Options{ShowLegend: true, ShowGrid: true},
+		Data: spec.Data{Series: []spec.Series{
+			{Name: "Online", Color: "#157e97", Values: []spec.DataPoint{{Y: 80}, {Y: 110}, {Y: 60}, {Y: 140}}},
+			{Name: "Retail", Color: "#ec9142", Values: []spec.DataPoint{{Y: 40}, {Y: 70}, {Y: 35}, {Y: 70}}},
+		}},
+		Options: spec.Options{Stacked: true, Orientation: spec.OrientationHorizontal, ShowLegend: true, LegendPosition: spec.LegendBottom},
 	}
 
+	term, err := spec.Build(s)
+	if err != nil {
+		panic(err)
+	}
+	// Use term.(*barchart.Model).View() in a terminal app.
+	fmt.Printf("terminal: %T\n", term)
 	web, err := echarts.ToECharts(s)
 	if err != nil {
 		fmt.Println("echarts error:", err)
@@ -42,7 +43,9 @@ func ExampleToECharts() {
 	}
 	_ = web.(*charts.Bar) // call Render(w) to produce HTML
 	fmt.Printf("web: %T\n", web)
-	// Output: web: *charts.Bar
+	// Output:
+	// terminal: *barchart.Model
+	// web: *charts.Bar
 }
 
 // ExampleToECharts_timeSeries shows a time-series Spec rendered as an
