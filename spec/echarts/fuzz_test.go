@@ -13,6 +13,7 @@ import (
 
 func FuzzToECharts(f *testing.F) {
 	seeds := []string{
+		`{"type":"heatmap","width":400,"height":300,"heat":{"matrix":[[-1,0],[1,2]],"breaks":[0,1]},"theme":{"gradient":["#2166ac","#f7f7f7","#b2182b"]}}`,
 		`{"type":"line","width":400,"height":300,"x_axis":{"type":"category","labels":["A","B","C"]},"data":{"series":[{"name":"s","values":[{"x":"C","y":2},{"x":"A","y":0}]}]}}`,
 		`{"type":"scatter","width":400,"height":300,"x_axis":{"type":"category"},"data":{"series":[{"name":"s","values":[{"x":"A","y":1},{"x":"A","y":2}]}]}}`,
 		`{"type":"bar","width":400,"height":300,"data":{"series":[{"name":"s1","values":[{"x":"A","y":10},{"x":"B","y":-5}]}]}}`,

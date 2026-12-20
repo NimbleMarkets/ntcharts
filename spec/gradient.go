@@ -33,6 +33,15 @@ func gradientScaleN(stops []string, n int) ([]color.Color, error) {
 		}
 		rgbs[i] = [3]float64{r, g, b}
 	}
+	// One stop per class needs no interpolation. Floating-point rounding
+	// near a segment boundary can otherwise shift a channel by one.
+	if len(rgbs) == n {
+		out := make([]color.Color, n)
+		for i, c := range rgbs {
+			out[i] = color.RGBA{R: uint8(c[0]), G: uint8(c[1]), B: uint8(c[2]), A: 0xff}
+		}
+		return out, nil
+	}
 	if n == 1 {
 		c := rgbs[0]
 		return []color.Color{color.RGBA{R: uint8(c[0]), G: uint8(c[1]), B: uint8(c[2]), A: 0xff}}, nil

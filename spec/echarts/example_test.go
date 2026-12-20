@@ -102,3 +102,22 @@ func ExampleToECharts_categorical() {
 	// *charts.Line
 	// *charts.Scatter
 }
+
+// ExampleToECharts_heatmap uses three classes: negative, zero to below
+// ten, and ten or more. Row zero appears at the top on both surfaces.
+func ExampleToECharts_heatmap() {
+	s := spec.Spec{
+		Type: spec.ChartTypeHeatmap, Width: 60, Height: 18,
+		XAxis:   spec.XAxis{Labels: []string{"Mon", "Tue", "Wed"}},
+		YAxis:   spec.YAxis{Labels: []string{"North", "South"}},
+		Heat:    &spec.HeatData{Matrix: [][]float64{{-2, 0, 12}, {10, 5, -1}}, Breaks: []float64{0, 10}},
+		Theme:   spec.Theme{Gradient: []string{"#2166ac", "#f7f7f7", "#b2182b"}},
+		Options: spec.Options{ShowLegend: true},
+	}
+	chart, err := echarts.ToECharts(s)
+	if err != nil {
+		panic(err)
+	}
+	fmt.Printf("%T\n", chart)
+	// Output: *charts.HeatMap
+}

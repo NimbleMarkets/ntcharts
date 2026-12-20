@@ -82,7 +82,7 @@ sample with weekend gaps, terminal rendering and optional HTML export.
 | `ChartTypeTimeSeries`  | full                                                                | full |
 | `ChartTypeLine`        | full — connected braille lines on `*linechart.Model`                  | numeric and categorical X |
 | `ChartTypeScatter`     | full                                                                | numeric and categorical X |
-| `ChartTypeHeatmap`     | full                                                                | scaffold |
+| `ChartTypeHeatmap`     | matrix and sparse cells, continuous and stepped colours | matrix and sparse cells, continuous and stepped colours |
 | `ChartTypeStreamline`  | scaffold                                                            | scaffold |
 | `ChartTypeSparkline`   | full                                                                | scaffold |
 | `ChartTypeOHLC`        | full — candlesticks; optional volume panel on `*OHLCModel`          | full — candlesticks and optional volume grid |
@@ -166,18 +166,19 @@ both:
 | `XAxis.Format` / `YAxis.Format` (line, scatter) | honoured via `XLabelFormatter` / `YLabelFormatter` | number, currency, percent and SI on numeric axes; time formats return an error |
 | `XAxis.Format` (timeseries) | honoured only when `Kind == "time"`; other kinds are intentionally ignored (the X axis is time-valued) | `Layout` is translated and applied unconditionally as the ECharts time-axis label template (`Kind` is not checked) |
 | `YAxis.Format` (timeseries) | honoured via `YLabelFormatter` | **ignored** — not wired into `ToECharts()` |
-| `Theme.Gradient` (heatmap) | honoured — interpolated colour scale | **ignored** — heatmap is `ToECharts()`-scaffold only |
-| `Heat.MinValue` / `Heat.MaxValue` | honoured independently; an unset bound is derived from the selected cells/matrix; inverted effective ranges error | N/A — heatmap is scaffold-only |
-| `Heat.Matrix` / `Heat.Cells` | matrix rows are Y indices and columns are X indices; a nonempty matrix takes precedence over cells | N/A — heatmap is scaffold-only |
+| `Theme.Gradient` (heatmap) | honoured — interpolated colour scale | honoured — continuous interpolation or one colour per class |
+| `Heat.MinValue` / `Heat.MaxValue` | honoured independently; an unset bound is derived from the selected cells/matrix; inverted effective ranges error | same for continuous scales; both surfaces ignore pins when `Breaks` is set |
+| `Heat.Matrix` / `Heat.Cells` | matrix rows are Y indices and columns are X indices; a nonempty matrix takes precedence over cells | same ordering and precedence; row zero at the top |
+| `Heat.Breaks` | ascending thresholds, equality enters the higher class | same thresholds and colours via a piecewise visual map |
 | `Data.XAxisData` (bar, line, scatter, timeseries) | resolves omitted point X values; explicit point X takes precedence | honoured for bar, line, scatter and timeseries |
 | `Data.Series` / `Series.Color` (ohlc) | exactly one series required; `Series.Color` ignored in favour of up/down palette slots | exactly one series; up/down palette slots match terminal |
 | `Theme.Palette` (bar, line, scatter, timeseries, sparkline) | fallback for series without `Series.Color` | honoured for bar, line, scatter and timeseries |
-| `XAxis.Format` / `YAxis.Format` (bar, heatmap, sparkline) | **ignored** | **ignored** for bar; other types are scaffold-only |
-| `XAxis.Labels` | honoured for bar, categorical line/scatter, Combo, and heatmap; **ignored** by numeric/time builders | honoured for bar, combo and categorical line/scatter; **ignored** for timeseries |
-| `YAxis.Min` / `YAxis.Max` (heatmap) | **ignored** — use `Heat.MinValue` / `Heat.MaxValue` for the colour domain | N/A — heatmap is scaffold-only |
+| `XAxis.Format` / `YAxis.Format` (bar, heatmap, sparkline) | **ignored** | **ignored** for bar and heatmap; sparkline is scaffold-only |
+| `XAxis.Labels` | honoured for bar, categorical line/scatter, Combo, and heatmap; **ignored** by numeric/time builders | honoured for bar, combo, heatmap and categorical line/scatter; **ignored** for timeseries |
+| `YAxis.Min` / `YAxis.Max` (heatmap) | **ignored** — use `Heat.MinValue` / `Heat.MaxValue` for the colour domain | same |
 | `DataPoint.Size` | **ignored** everywhere — accepted by the schema, drawn as fixed-size markers on every surface | **ignored** everywhere |
 | `XAxis.Title` / `YAxis.Title` / `Y2Axis.Title` | **ignored** — no current ntcharts terminal model surfaces an axis title | honoured on the configured axes; OHLC with volume puts the time title on the bottom grid |
-| `YAxis.Labels` (heatmap rows) | honoured — drawn left of the plot, first label on the top row; other chart types ignore it | **ignored** — not wired into `ToECharts()`; reserved for future grid-chart row labels |
+| `YAxis.Labels` (heatmap rows) | honoured — drawn left of the plot, first label on the top row; other chart types ignore it | honoured — row labels read from top to bottom |
 | `Title` / `Subtitle` | **ignored** — the terminal models draw no title; the host TUI is expected to place one (e.g. flint-tui's status line) | honoured — ECharts title/subtitle |
 | `Options.ShowLegend` / `Options.ShowGrid` | **ignored** — no terminal model draws a legend or background grid | honoured |
 | `Theme.Background` / `Theme.Foreground` | **ignored** — the terminal inherits the host's colours; only `Theme.Palette` (series colours) and `Theme.Gradient` (heatmap) are read | `Background` honoured as the canvas colour; `Foreground` ignored |
@@ -613,6 +614,27 @@ when none exists belong in flint-ntcharts. Emit explicit X on sparse points,
 provide unique ordered categories (aggregate duplicate rows upstream), and
 handle `*spec.ComboModel` as the terminal result. No custom extension is needed.
 
+
+## Heatmap colour scales
+
+`ToECharts` returns a `*charts.HeatMap`. Both surfaces use `Matrix[y][x]`
+when a matrix is present. Otherwise supply sparse `Cells` with non-negative
+integer column and row indices. Missing cells stay blank. The web adapter
+limits sparse indices to values below 1,048,576 because each axis needs a
+label slot for every index up to the largest one.
+
+Without breaks, `Heat.MinValue` and `Heat.MaxValue` independently pin the
+colour domain. The terminal samples the gradient into a palette and the web
+renderer interpolates continuously. Set `Options.ShowLegend` to display the
+web colour key.
+
+For discrete classes, supply strictly increasing `Heat.Breaks`. For example,
+`[0, 10]` gives three classes: below zero, zero up to but excluding ten,
+and ten or above. Both renderers sample one colour per class from
+`Theme.Gradient` or the default heatmap palette. Supply exactly one stop
+per class for exact colours. The web output retains the original cell
+values and uses ECharts pieces with inclusive lower and exclusive upper
+bounds.
 
 ## Categorical line and scatter axes
 

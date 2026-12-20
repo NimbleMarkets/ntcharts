@@ -20,6 +20,7 @@ import (
 // The concrete return type depends on Spec.Type:
 //
 //   - spec.ChartTypeBar         -> *charts.Bar
+//   - spec.ChartTypeHeatmap     -> *charts.HeatMap
 //   - spec.ChartTypeLine        -> *charts.Line (numeric or categorical X)
 //   - spec.ChartTypeScatter     -> *charts.Scatter (numeric or categorical X)
 //   - spec.ChartTypeOHLC        -> *charts.Kline (optional volume grid)
@@ -32,6 +33,9 @@ import (
 func ToECharts(s spec.Spec) (any, error) {
 	if err := s.Validate(); err != nil {
 		return nil, err
+	}
+	if s.Type == spec.ChartTypeHeatmap {
+		return toEChartsHeatmap(s)
 	}
 	if spec.IsCategoricalCombo(s) {
 		return toEChartsCombo(s)
@@ -56,7 +60,6 @@ func ToECharts(s spec.Spec) (any, error) {
 		return toEChartsCartesian(s)
 	case spec.ChartTypeStreamline,
 		spec.ChartTypeSparkline,
-		spec.ChartTypeHeatmap,
 		spec.ChartTypeCanvas:
 		return nil, fmt.Errorf("echarts: ToECharts for chart type %q is not yet implemented", s.Type)
 	default:

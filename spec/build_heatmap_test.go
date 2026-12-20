@@ -1,6 +1,7 @@
 package spec
 
 import (
+	"fmt"
 	"image/color"
 	"strings"
 	"testing"
@@ -320,5 +321,21 @@ func TestBuildHeatmapLabelsLongerThanData(t *testing.T) {
 	}
 	if rows := strings.Join(plainRows(got.(*heatmap.Model)), "\n"); !strings.Contains(rows, "Thu") {
 		t.Fatalf("label with no data missing:\n%s", rows)
+	}
+}
+
+func TestSteppedHeatmapExactStops(t *testing.T) {
+	s := heatSpec()
+	s.Heat.Breaks = []float64{1, 2, 3}
+	s.Theme.Gradient = []string{"#000000", "#123456", "#abcdef", "#ffffff"}
+	chart, err := Build(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i, c := range chart.(*heatmap.Model).ColorScale {
+		r, g, b, _ := c.RGBA()
+		if got := fmt.Sprintf("#%02x%02x%02x", r>>8, g>>8, b>>8); got != s.Theme.Gradient[i] {
+			t.Fatalf("class %d: got %s, want %s", i, got, s.Theme.Gradient[i])
+		}
 	}
 }

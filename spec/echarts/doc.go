@@ -12,7 +12,9 @@
 // dependency is only pulled in by programs that render to the web. Terminal
 // consumers of github.com/NimbleMarkets/ntcharts/v2/spec are unaffected.
 //
-// ToECharts supports bar, time series, OHLC, line and scatter charts.
+// ToECharts supports bar, heatmap, time series, OHLC, line and scatter charts.
+// Heatmaps accept a row-major matrix or sparse cells. Set HeatData.Breaks
+// for discrete color classes or omit it for a continuous gradient.
 // For line and scatter charts, use spec.XAxisCategory for ordered slots
 // or leave the X axis type empty for numeric coordinates. Missing category
 // slots break lines, and scatter series can repeat a category.
