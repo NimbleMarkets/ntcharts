@@ -91,8 +91,8 @@ func WithYScale(s linechart.Scale) Option {
 	}
 }
 
-// WithYRange sets expected and displayed
-// minimum and maximum Y value range.
+// WithYRange sets the initial expected and displayed Y range.
+// Automatic ranging can still expand it when new points fall outside it.
 func WithYRange(min, max float64) Option {
 	return func(m *Model) {
 		m.SetYRange(min, max)

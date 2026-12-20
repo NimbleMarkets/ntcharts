@@ -6,6 +6,11 @@
 // Use Push and Draw for one series, PushDataSet and DrawAll for several,
 // or DrawCandle for open, high, low and close data sets.
 //
+// The Y range starts at [0, 1] and expands as points arrive. For positive
+// prices near 500, the zero baseline can hide small changes. Use WithYRange
+// to start near the prices, or call m.FitYToView() after pushing points and
+// before Draw to fit the visible time window.
+//
 //	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 //	m := timeserieslinechart.New(22, 6,
 //	    timeserieslinechart.WithTimeRange(start, start.Add(48*time.Hour)))

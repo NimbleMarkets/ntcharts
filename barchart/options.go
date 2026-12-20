@@ -55,24 +55,25 @@ func WithNoAxis() Option {
 	}
 }
 
-// WithHorizontalBars displays bars horizontally from right to left,
-// with each bar displayed from top to bottom.
+// WithHorizontalBars lays out bars from top to bottom. Positive values
+// extend to the right of zero and negative values extend to the left.
 func WithHorizontalBars() Option {
 	return func(m *Model) {
 		m.SetHorizontal(true)
 	}
 }
 
-// WithNoAutoMaxValue disables automatically setting the max value
-// if new data greater than the current max is added.
+// WithNoAutoMaxValue prevents Push from expanding either end of the range.
+// Use WithMinValue and WithMaxValue to set the bounds.
 func WithNoAutoMaxValue() Option {
 	return func(m *Model) {
 		m.AutoMaxValue = false
 	}
 }
 
-// WithMaxValue sets the expected maximum data value
-// to given float64.
+// WithMaxValue sets the initial maximum. By default, Push raises it when
+// a bar's positive values add up to more than f. To keep a fixed range,
+// use WithNoAutoMaxValue before adding data.
 func WithMaxValue(f float64) Option {
 	return func(m *Model) {
 		m.SetMax(f)
@@ -97,7 +98,9 @@ func WithNoAutoBarWidth() Option {
 	}
 }
 
-// WithBarWidth sets the bar widths when when drawing.
+// WithBarWidth sets the thickness of each bar in terminal cells.
+// Options run in order. WithBarWidth is ignored unless automatic sizing
+// has already been disabled, as in New(w, h, WithNoAutoBarWidth(), WithBarWidth(2)).
 func WithBarWidth(w int) Option {
 	return func(m *Model) {
 		m.SetBarWidth(w)

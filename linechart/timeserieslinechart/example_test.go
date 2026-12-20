@@ -33,6 +33,32 @@ func Example() {
 	//  '26 01/01   01/02
 }
 
+// Start the Y axis near the prices so small daily changes are visible.
+func ExampleWithYRange_prices() {
+	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+	prices := []float64{498, 502, 496, 504, 500}
+	end := start.AddDate(0, 0, len(prices)-1)
+	m := timeserieslinechart.New(32, 8,
+		timeserieslinechart.WithTimeRange(start, end),
+		timeserieslinechart.WithYRange(494, 506))
+	for i, price := range prices {
+		m.Push(timeserieslinechart.TimePoint{Time: start.AddDate(0, 0, i), Value: price})
+	}
+	m.Draw()
+	for _, line := range strings.Split(m.View(), "\n") {
+		fmt.Println(strings.TrimRight(line, " "))
+	}
+	// Output:
+	// 506│
+	//    │                    ╭─╮
+	// 502│     ╭──╮         ╭─╯ ╰───╮
+	//    │ ╭───╯  ╰─╮     ╭─╯       ╰─
+	// 498├─╯        ╰─╮ ╭─╯
+	//    │            ╰─╯
+	// 494└────────────────────────────
+	//    '26 01/01   01/02   01/03
+}
+
 func ExampleModel_DrawCandle() {
 	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
 	m := timeserieslinechart.New(22, 8,

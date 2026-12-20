@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+ * docs: Show price scaling and Bubble Tea v2 resizing in runnable examples. Clarify bar direction, automatic widths, and range options.
  * docs: Ship runnable chart examples and short `go doc` snippets in the main module. Link to the repository for demos and assets in separate modules.
 
 ## v2.11.0 (2026-12-15)

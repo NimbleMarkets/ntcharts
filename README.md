@@ -17,6 +17,11 @@ go doc github.com/NimbleMarkets/ntcharts/v2/linechart
 go test -mod=mod -v -run '^Example' github.com/NimbleMarkets/ntcharts/v2/linechart
 ```
 
+For a [price chart](./linechart/timeserieslinechart/example_test.go), use `WithYRange`
+to show small changes or call `FitYToView` after adding data. The
+[Bubble Tea v2 example](./barchart/bubbletea_example_test.go) shows how to resize a
+chart and wrap its output in a `tea.View`.
+
 The interactive demos in `examples/` and `cmd/` and the optional Chart Picture
 integration live in separate modules. Links to those sources use the v2.11.0 repository snapshot.
 

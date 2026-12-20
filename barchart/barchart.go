@@ -3,6 +3,9 @@
 // Package barchart implements a canvas that displays a bar chart
 // with bars going either horizontally or vertically.
 //
+// In a Bubble Tea v2 model, call Resize and Draw on tea.WindowSizeMsg,
+// then return tea.NewView(m.View()) from the enclosing model's View method.
+//
 //	m := barchart.New(10, 6)
 //	m.Push(barchart.BarData{Label: "A", Values: []barchart.BarValue{{Value: 5}}})
 //	m.Push(barchart.BarData{Label: "B", Values: []barchart.BarValue{{Value: 2}}})
