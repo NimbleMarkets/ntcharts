@@ -13,6 +13,8 @@
 // consumers of github.com/NimbleMarkets/ntcharts/v2/spec are unaffected.
 //
 // ToECharts supports bar, heatmap, time series, OHLC, line and scatter charts.
+// Time series support independent numeric tick formats on YAxis and Y2Axis.
+// For example, use currency for prices on the left and SI for volume on the right.
 // For floating bars, set DataPoint.Y0 and Y to the start and end. Use
 // horizontal orientation for a Gantt chart, StartSymbol and EndSymbol for
 // ranged dots, or Low, Mid and High for box plots. Render the returned

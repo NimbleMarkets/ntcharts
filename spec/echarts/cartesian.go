@@ -159,7 +159,10 @@ func finiteValue(v float64, kind string) bool {
 }
 
 func cartesianAxis(a spec.YAxis, name, position string) (opts.YAxis, error) {
-	axis := yAxisOpt(a, position)
+	axis, err := formattedYAxis(a, position)
+	if err != nil {
+		return axis, err
+	}
 	if a.Scale == spec.ScaleLog {
 		if a.Reverse {
 			return axis, fmt.Errorf("echarts: %s cannot reverse a log scale", name)
@@ -170,13 +173,6 @@ func cartesianAxis(a spec.YAxis, name, position string) (opts.YAxis, error) {
 		(a.Max != nil && !finiteValue(*a.Max, axis.Type)) ||
 		(a.Min != nil && a.Max != nil && *a.Min >= *a.Max) {
 		return axis, fmt.Errorf("echarts: invalid %s bounds for %s scale", name, axis.Type)
-	}
-	if !a.Format.IsZero() {
-		label, err := numericAxisLabel(a.Format, "")
-		if err != nil {
-			return axis, err
-		}
-		axis.AxisLabel = labelVisibility(label, a.ShowLabels)
 	}
 	return axis, nil
 }

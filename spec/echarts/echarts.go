@@ -160,11 +160,16 @@ func newBarChart(s spec.Spec, labels []string, value opts.YAxis) *charts.Bar {
 //     ECharts uses its own default time-axis labels.
 //  3. Series Color is passed through via LineStyleOpts. Theme.Palette is
 //     wired into the chart's Colors global option.
-//  4. YAxis.Min / YAxis.Max pin the Y axis; YAxis.Title is its name.
+//  4. YAxis.Min / YAxis.Max pin the Y axis. YAxis.Title names the axis
+//     and YAxis.Format controls numeric tick labels independently on each side.
 //     Spec.Y2Axis adds a right-hand axis the same way, and series with
 //     YAxis == spec.YAxisRight (lines or bars) are drawn against it. A bar
 //     series without it shares the left axis.
 func toEChartsTimeSeries(s spec.Spec) (*charts.Line, error) {
+	left, err := formattedYAxis(s.YAxis, "")
+	if err != nil {
+		return nil, fmt.Errorf("y_axis: %w", err)
+	}
 	line := charts.NewLine()
 
 	// A series on the right-hand axis (Series.YAxis == spec.YAxisRight) is
@@ -184,12 +189,16 @@ func toEChartsTimeSeries(s spec.Spec) (*charts.Line, error) {
 		initOpt(s),
 		legendOpt(s),
 		gridOpt(s),
-		charts.WithYAxisOpts(yAxisOpt(s.YAxis, "")),
+		charts.WithYAxisOpts(left),
 		charts.WithColorsOpts(s.Theme.Palette),
 		charts.WithXAxisOpts(xAxisOpt(s.XAxis, spec.XAxisTime)),
 	)
 	if s.Y2Axis != nil {
-		line.ExtendYAxis(yAxisOpt(*s.Y2Axis, "right"))
+		right, err := formattedYAxis(*s.Y2Axis, "right")
+		if err != nil {
+			return nil, fmt.Errorf("y2_axis: %w", err)
+		}
+		line.ExtendYAxis(right)
 	}
 
 	// ECharts requires an X axis to be set on a Line chart before adding series;
@@ -315,6 +324,19 @@ func yAxisOpt(a spec.YAxis, position string) opts.YAxis {
 		y.Max = *a.Max
 	}
 	return y
+}
+
+// formattedYAxis applies numeric tick formatting independently of axis scale.
+func formattedYAxis(a spec.YAxis, position string) (opts.YAxis, error) {
+	axis := yAxisOpt(a, position)
+	if !a.Format.IsZero() {
+		label, err := numericAxisLabel(a.Format, "")
+		if err != nil {
+			return axis, err
+		}
+		axis.AxisLabel = labelVisibility(label, a.ShowLabels)
+	}
+	return axis, nil
 }
 
 // goLayoutReplacer best-effort-translates the common Go time-layout tokens

@@ -58,6 +58,7 @@ func ExampleToECharts_timeSeries() {
 		Width:  80,
 		Height: 24,
 		XAxis:  spec.XAxis{Type: spec.XAxisTime, Format: spec.Format{Kind: "time", Layout: "2006-01-02"}},
+		YAxis:  spec.YAxis{Format: spec.Format{Kind: "currency"}},
 		Data: spec.Data{
 			Series: []spec.Series{{
 				Name: "Close",

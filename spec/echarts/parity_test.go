@@ -121,3 +121,59 @@ func TestTimeSeriesAxisVisibilityAndReversal(t *testing.T) {
 		t.Fatal("axis or legend flags lost")
 	}
 }
+
+func TestTimeSeriesValueFormats(t *testing.T) {
+	s := spec.Spec{Type: spec.ChartTypeTimeSeries, Width: 80, Height: 24,
+		YAxis:  spec.YAxis{Format: spec.Format{Kind: "currency", Currency: "£"}, Min: f64(100), Max: f64(200)},
+		Y2Axis: &spec.YAxis{Format: spec.Format{Kind: "si"}, ShowLabels: opts.Bool(false)},
+		Data: spec.Data{XAxisData: []any{"2026-01-01"}, Series: []spec.Series{
+			{Name: "Price", Values: []spec.DataPoint{{Y: 125.5}}},
+			{Name: "Volume", Type: "bar", YAxis: spec.YAxisRight, Values: []spec.DataPoint{{Y: 1500000}}},
+		}}}
+	v, err := echarts.ToECharts(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := v.(*charts.Line)
+	left, right := line.YAxisList[0], line.YAxisList[1]
+	if left.Min != 100.0 || left.Max != 200.0 || !strings.Contains(string(left.AxisLabel.Formatter), "%C2%A3") || !strings.Contains(string(left.AxisLabel.Formatter), "toFixed(2)") {
+		t.Fatalf("currency axis: %+v", left)
+	}
+	if right.Position != "right" || *right.AxisLabel.Show || !strings.Contains(string(right.AxisLabel.Formatter), "1e6,'M'") || line.MultiSeries[1].YAxisIndex != 1 {
+		t.Fatalf("volume axis: %+v", right)
+	}
+	var html bytes.Buffer
+	if err := line.Render(&html); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(html.String(), `"formatter":function(v)`) != 2 {
+		t.Fatal("expected two executable formatters")
+	}
+}
+
+func TestTimeSeriesValueFormatPrecision(t *testing.T) {
+	precision := 3
+	s := spec.Spec{Type: spec.ChartTypeTimeSeries, Width: 80, Height: 24,
+		Data: spec.Data{Series: []spec.Series{{Name: "Ratio", Values: []spec.DataPoint{{X: "2026-01-01", Y: 0.123}}}}}}
+	for kind, want := range map[string]string{"percent": "(v*100).toFixed(3)", "number": "(v).toFixed(3)"} {
+		s.YAxis.Format = spec.Format{Kind: kind, Precision: &precision}
+		v, err := echarts.ToECharts(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		label := v.(*charts.Line).YAxisList[0].AxisLabel
+		if !strings.Contains(string(label.Formatter), want) {
+			t.Errorf("%s: got %s", kind, label.Formatter)
+		}
+	}
+	s.YAxis.Format = spec.Format{Kind: "time"}
+	if _, err := echarts.ToECharts(s); err == nil || !strings.Contains(err.Error(), "y_axis") {
+		t.Fatalf("time format: %v", err)
+	}
+	precision = 101
+	s.YAxis.Format = spec.Format{}
+	s.Y2Axis = &spec.YAxis{Format: spec.Format{Kind: "number", Precision: &precision}}
+	if _, err := echarts.ToECharts(s); err == nil || !strings.Contains(err.Error(), "y2_axis") {
+		t.Fatalf("precision: %v", err)
+	}
+}
