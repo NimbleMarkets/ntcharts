@@ -2,6 +2,12 @@
 
 // Package barchart implements a canvas that displays a bar chart
 // with bars going either horizontally or vertically.
+//
+//	m := barchart.New(10, 6)
+//	m.Push(barchart.BarData{Label: "A", Values: []barchart.BarValue{{Value: 5}}})
+//	m.Push(barchart.BarData{Label: "B", Values: []barchart.BarValue{{Value: 2}}})
+//	m.Draw()
+//	fmt.Println(m.View())
 package barchart
 
 import (

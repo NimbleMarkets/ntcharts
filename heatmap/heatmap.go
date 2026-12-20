@@ -7,6 +7,17 @@
 // where X and Y are whole cell numbers, WithCellSize(1, 1) draws each point
 // as a block that fills its share of the plot so the blocks tile it, and
 // WithXLabels / WithYLabels name the columns and rows.
+//
+// Pad both axes by half a cell to show the full grid. The first matrix
+// index is X and the second is Y.
+//
+//	m := heatmap.New(12, 5, heatmap.WithCellSize(1, 1),
+//	    heatmap.WithXLabels([]string{"A", "B"}))
+//	m.SetXYRange(-0.5, 1.5, -0.5, 1.5)
+//	m.SetViewXYRange(-0.5, 1.5, -0.5, 1.5)
+//	m.PushAllMatrixRow([][]float64{{1, 4}, {3, 2}})
+//	m.Draw()
+//	fmt.Println(m.View())
 package heatmap
 
 // File contains a Model using the BubbleTea framework

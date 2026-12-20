@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## Unreleased
+
+ * docs: Ship runnable chart examples and short `go doc` snippets in the main module. Link to the repository for demos and assets in separate modules.
+
 ## v2.11.0 (2026-12-15)
 
  * feat(spec): Add range, floating-base, dumbbell, and summary-whisker bars (`DataPoint.Y0`, `Low`, `Mid`, `High`, `StartSymbol`, `EndSymbol`, `spec.IsRangeBar`, `*spec.RangeBarModel`) for vertical and horizontal Waterfall, Gantt, Ranged Dot, and Boxplot charts.
@@ -155,11 +159,11 @@
       `RequestCellSize` 
   * fix(canvas,picture): clamp negative dims to 0 in `canvas.Model.Resize`,                                                                
       `picture.Model.SetSize`, and `chartpicture.Model.SetSize`
-  * feat: add [`picture/heatpicture`](examples/README.md#heat-picture) — continuous-field heatmap rendered through `picture.Model`. Sampler-driven (`func(x, y float64) float64`); Kitty mode samples at full terminal-pixel resolution for smooth gradients, Glyph mode samples at half-block resolution for fast fallback. Includes a render throttle (one in-flight at a time, with dirty-flush follow-up) and a runtime `SamplingFactor` knob to trade quality for animation smoothness on large terminals. New `examples/heatpicture/perlin` demo.
+  * feat: add [`picture/heatpicture`](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#heat-picture) — continuous-field heatmap rendered through `picture.Model`. Sampler-driven (`func(x, y float64) float64`); Kitty mode samples at full terminal-pixel resolution for smooth gradients, Glyph mode samples at half-block resolution for fast fallback. Includes a render throttle (one in-flight at a time, with dirty-flush follow-up) and a runtime `SamplingFactor` knob to trade quality for animation smoothness on large terminals. New `examples/heatpicture/perlin` demo.
 
 ## v2.0.3 (2026-04-28)
  
-[`chartpicture`](examples/README.md#chart-picture) is experimental. It renders charts as images; it can also bridge Apache ECharts.  It is not very useful unless your terminal supports the Kitty Graphics Protocol.  We are exploring how to improve it, but wanted to share with the community.
+[`chartpicture`](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#chart-picture) is experimental. It renders charts as images; it can also bridge Apache ECharts.  It is not very useful unless your terminal supports the Kitty Graphics Protocol.  We are exploring how to improve it, but wanted to share with the community.
 
  * feat: add `picture/chartpicture` package — renders [github.com/go-analyze/charts](https://github.com/go-analyze/charts) chart images via the embedded `picture.Model`
    * `chartpicture.Model` produces chart frames asynchronously through `tea.Cmd`
@@ -171,7 +175,7 @@
 
 ## v2.0.2 (2026-04-27)
 
- * feat: add [`picture` and `pictureurl`](examples/README.md#picture)
+ * feat: add [`picture` and `pictureurl`](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#picture)
  * feat: add controls to prevent intentional or accidental memory bombs (#12 #17)
    * add `DefaultMaxPoints` global and `config.MaxInterpolationPoints`
    * add `GetLinePointsWithLimit` and `GetCirclePointsWithLimit`
@@ -213,13 +217,13 @@ NOTE: The `v2` designation is for BubbleTea API compatibility.  The `ntcharts` A
 
 Initial Heatmap support is here! :tada:   It is still missing axis labels and better UX.  We are still exploring the API.  Please provide feedback on GitHub.
 
- * ADD: Initial [heatmap support](./examples/README.md#heatmap) (#2)
+ * ADD: Initial [heatmap support](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#heatmap) (#2)
  * FIX: `canvas.SetRune` did not honor Canvas' default style.
  * ADD: `canvas.SetRuneWithStyle` and `canvas.GetCellStyle`
 
 ## v0.2.0 (2024-11-15)
 
- * Add [candlestick/OHLC support](./examples/README.md#candlesticks) with (#3)
+ * Add [candlestick/OHLC support](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#candlesticks) with (#3)
  * Added `ntcharts-ohlc` example
  * Thanks to @tonyling for this work.
 

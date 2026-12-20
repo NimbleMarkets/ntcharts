@@ -13,6 +13,21 @@
 // The goal is a single source of truth: author once, render anywhere.
 // Specs are JSON-marshalable so they can be persisted, transported over the
 // wire, or authored in configuration files.
+//
+// Build draws the chart. For a sparkline, import
+// github.com/NimbleMarkets/ntcharts/v2/sparkline and use the returned model.
+//
+//	m, err := spec.Build(spec.Spec{
+//		Type: spec.ChartTypeSparkline, Width: 6, Height: 1,
+//		Data: spec.Data{Series: []spec.Series{{
+//			Name: "load",
+//			Values: []spec.DataPoint{{Y: 1}, {Y: 4}, {Y: 2}, {Y: 6}, {Y: 8}, {Y: 3}},
+//		}}},
+//	})
+//	if err != nil {
+//		panic(err)
+//	}
+//	fmt.Println(m.(*sparkline.Model).View())
 package spec
 
 import (

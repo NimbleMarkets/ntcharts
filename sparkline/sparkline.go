@@ -2,6 +2,11 @@
 
 // Package sparkline implements a canvas that displays time series data
 // as a chart with columns moving from right to left.
+//
+//	m := sparkline.New(6, 1)
+//	m.PushAll([]float64{1, 4, 2, 6, 8, 3})
+//	m.Draw()
+//	fmt.Println(m.View())
 package sparkline
 
 // File contains a Model using the bubbletea framework

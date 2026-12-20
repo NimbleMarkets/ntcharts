@@ -3,32 +3,41 @@
 <p>
     <a href="https://github.com/NimbleMarkets/ntcharts/actions/workflows/go.yml"><img src="https://github.com/NimbleMarkets/ntcharts/actions/workflows/go.yml/badge.svg" alt="Build Status"></a>
     <a href="https://github.com/NimbleMarkets/ntcharts/tags"><img src="https://img.shields.io/github/tag/NimbleMarkets/ntcharts.svg" alt="Latest Release"></a>
-    <a href="https://pkg.go.dev/github.com/NimbleMarkets/ntcharts?tab=doc"><img src="https://godoc.org/github.com/golang/gddo?status.svg" alt="GoDoc"></a>
+    <a href="https://pkg.go.dev/github.com/NimbleMarkets/ntcharts/v2?tab=doc"><img src="https://godoc.org/github.com/golang/gddo?status.svg" alt="GoDoc"></a>
     <a href="https://github.com/NimbleMarkets/ntcharts/blob/main/CODE_OF_CONDUCT.md"><img src="https://img.shields.io/badge/Contributor%20Covenant-2.1-4baaaa.svg"  alt="Code Of Conduct"></a>
 </p>
 
 `ntcharts` is a Golang Terminal Charting library for the Bubble Tea Framework and other TUIs.
 
-We supply many chart types within the glory of your terminal!  
+The main module includes runnable Go examples for each of its charts. Find them in the table below.
+For a quick start, run these commands in a Go module that uses ntcharts.
 
-[Explore our **NTCharts Live Demos**](https://nimblemarkets.github.io/ntcharts/).  They are our [example code](./examples/README.md)  compiled to WASM and embedded in HTML using [`NimbleTerminal/booba`](https://github.com/NimbleTerminal/booba).
+```sh
+go doc github.com/NimbleMarkets/ntcharts/v2/linechart
+go test -mod=mod -v -run '^Example' github.com/NimbleMarkets/ntcharts/v2/linechart
+```
+
+The interactive demos in `examples/` and `cmd/` and the optional Chart Picture
+integration live in separate modules. Links to those sources use the v2.11.0 repository snapshot.
+
+[Explore our **NTCharts Live Demos**](https://nimblemarkets.github.io/ntcharts/).  They are our [example code](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md)  compiled to WASM and embedded in HTML using [`NimbleTerminal/booba`](https://github.com/NimbleTerminal/booba).
 
 
 | Type | Description |
 | :-------- | :----- |
-| [Canvas](./examples/README.md#canvas) | A 2D grid to plot arbitrary runes, with [LipGloss](https://github.com/charmbracelet/lipgloss) for styling and [BubbleZone](https://github.com/lrstanley/bubblezone) for mousing.  It is the foundation for all the following charts. |
-| [Bar Chart](./examples/README.md#bar-chart) | Displays values as either horizontal rows or vertical columns. |
-| [Heat Map](./examples/README.md#heatmap) | Displays (x,y) values on a color-mapped heatmap. |
-| [Line Chart](./examples/README.md#lines) | Displays (X,Y) data points onto a 2D grid in various types of charts. |
-| [OHLC/Candle Chart](./examples/README.md#candlesticks) | Displays Open, High, Low, Close values as candlesticks. |
-| [Picture](./examples/README.md#picture) | Displays images with `picture` and via `http` with `pictureurl` |
-| [Chart Picture](./examples/README.md#chart-picture) | Renders [go-analyze/charts](https://github.com/go-analyze/charts) chart images via an embedded `picture.Model` — Kitty graphics with glyph fallback. |
-| [Heat Picture](./examples/README.md#heat-picture) | High-resolution continuous-field heatmap via an embedded `picture.Model`. Sampler-driven; Kitty-mode samples at full pixel resolution for smooth gradients. |
-| [Scatter Chart](./examples/README.md#scatter) | Plots abitrary runes onto (X,Y) coordinates. |
-| [Streamline Chart](./examples/README.md#streaming) | Displays a continuous a line moving across the Canvas from the right side to the left side. |
-| [Time Series Chart](./examples/README.md#time-series) | Displays lines with values on the Y axis and time values on the X axis. |
-| [Waveline Chart](./examples/README.md#wave-line) | A line chart that connects points in a wave pattern. |
-| [Sparkline](./examples/README.md#sparkline) | A small, simple visual of data chart for quick understanding. |
+| [Canvas](./canvas/example_test.go) | A 2D grid to plot arbitrary runes, with [LipGloss](https://github.com/charmbracelet/lipgloss) for styling and [BubbleZone](https://github.com/lrstanley/bubblezone) for mousing.  It is the foundation for all the following charts. |
+| [Bar Chart](./barchart/example_test.go) | Displays values as either horizontal rows or vertical columns. |
+| [Heat Map](./heatmap/example_test.go) | Displays (x,y) values on a color-mapped heatmap. |
+| [Line Chart](./linechart/example_test.go) | Displays (X,Y) data points onto a 2D grid in various types of charts. |
+| [OHLC/Candle Chart](./linechart/timeserieslinechart/example_test.go) | Displays Open, High, Low, Close values as candlesticks. |
+| [Picture](./picture/example_test.go) | Displays images with `picture` and via `http` with `pictureurl` |
+| [Chart Picture](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#chart-picture) | Separate module. Renders [go-analyze/charts](https://github.com/go-analyze/charts) chart images via an embedded `picture.Model` — Kitty graphics with glyph fallback. |
+| [Heat Picture](./picture/heatpicture/example_test.go) | High-resolution continuous-field heatmap via an embedded `picture.Model`. Sampler-driven; Kitty-mode samples at full pixel resolution for smooth gradients. |
+| [Scatter Chart](./linechart/example_test.go) | Plots arbitrary runes onto (X,Y) coordinates. |
+| [Streamline Chart](./linechart/streamlinechart/example_test.go) | Displays a continuous line moving across the Canvas from the right side to the left side. |
+| [Time Series Chart](./linechart/timeserieslinechart/example_test.go) | Displays lines with values on the Y axis and time values on the X axis. |
+| [Waveline Chart](./linechart/wavelinechart/example_test.go) | A line chart that connects points in a wave pattern. |
+| [Sparkline](./sparkline/example_test.go) | A small, simple visual of data chart for quick understanding. |
 
 For Kitty graphics in games, boards, tile maps, or other coordinate-aligned
 UIs, see [KITTY.md](./KITTY.md) (which includes instructions for running inside tmux).
@@ -46,28 +55,30 @@ These sibling Bubble Tea widgets build on `ntcharts/v2/picture` — half-block g
 
 ## Quickstart Tutorial
 
-This [tutorial](./examples/quickstart/README.md) creates a simple [Time Series Chart](./examples/README.md#time-series) with two data sets utilizing the Bubble Tea framework, Lip Gloss for styling and BubbleZone for mouse support.
+This [tutorial](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/quickstart/README.md) creates a simple [Time Series Chart](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#time-series) with two data sets utilizing the Bubble Tea framework, Lip Gloss for styling and BubbleZone for mouse support.
 
-<a href="./examples/quickstart/README.md" alt="quickstart readme"><img src="examples/quickstart/demo.gif" alt="quickstart gif" width='300'/></a>
+<a href="https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/quickstart/README.md" alt="quickstart readme"><img src="https://raw.githubusercontent.com/NimbleMarkets/ntcharts/v2.11.0/examples/quickstart/demo.gif" alt="quickstart gif" width='300'/></a>
 
 ## Demo Apps
 
-Standalone CLI demos. Run `task` to build them all into the `bin/` directory.
+From a repository checkout, run `task` to build the standalone demos into the `bin/` directory.
 
 | Command | Source | What it shows |
 | :--- | :--- | :--- |
-| `ntcharts-quickstart` | [examples/quickstart](./examples/quickstart/main.go) | The tutorial above — time-series chart with two data sets, mouse support. |
-| `ntcharts-ohlc` | [cmd/ntcharts-ohlc](./cmd/ntcharts-ohlc) | Renders OHLC candles + a sparkline from a CSV ([example.csv](./cmd/ntcharts-ohlc/example.csv)) using the time-series line chart with braille runes. |
-| `ntcharts-lorem-picsum` | [cmd/ntcharts-lorem-picsum](./cmd/ntcharts-lorem-picsum) | Sortable/filterable [Lorem Picsum](https://picsum.photos/) catalog browser; previews the selected image side-by-side in Glyph and Kitty graphics modes via `pictureurl`. Requires a Kitty-graphics-capable terminal for the right pane. |
-| `ntcharts-picture` | [examples/picture](./examples/picture/main.go) | Two-pane image demo: embedded PNG via `picture` on the left, fetched URL via `pictureurl` on the right. |
-| `ntcharts-chartpicture` | [examples/chartpicture](./examples/chartpicture/main.go) | Live-updating chart rendered through `chartpicture` (go-analyze/charts → image → Kitty/Glyph). Press `r` to swap line/bar, `t` to cycle themes, `g` to toggle modes. |
-| `ntcharts-heatpicture-perlin` | [examples/heatpicture/perlin](./examples/heatpicture/perlin/main.go) | Animated 2D Perlin-noise field rendered through `heatpicture` at full Kitty-graphics resolution (smooth sub-cell gradients) with Glyph fallback. `<space>` start/stop, `t` toggle modes, `F` cycle sampling factor. |
+| `ntcharts-quickstart` | [examples/quickstart](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/quickstart/main.go) | The tutorial above — time-series chart with two data sets, mouse support. |
+| `ntcharts-ohlc` | [cmd/ntcharts-ohlc](https://github.com/NimbleMarkets/ntcharts/tree/v2.11.0/cmd/ntcharts-ohlc) | Renders OHLC candles + a sparkline from a CSV ([example.csv](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/cmd/ntcharts-ohlc/example.csv)) using the time-series line chart with braille runes. |
+| `ntcharts-lorem-picsum` | [cmd/ntcharts-lorem-picsum](https://github.com/NimbleMarkets/ntcharts/tree/v2.11.0/cmd/ntcharts-lorem-picsum) | Sortable/filterable [Lorem Picsum](https://picsum.photos/) catalog browser; previews the selected image side-by-side in Glyph and Kitty graphics modes via `pictureurl`. Requires a Kitty-graphics-capable terminal for the right pane. |
+| `ntcharts-picture` | [examples/picture](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/picture/main.go) | Two-pane image demo: embedded PNG via `picture` on the left, fetched URL via `pictureurl` on the right. |
+| `ntcharts-chartpicture` | [examples/chartpicture](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/chartpicture/main.go) | Live-updating chart rendered through `chartpicture` (go-analyze/charts → image → Kitty/Glyph). Press `r` to swap line/bar, `t` to cycle themes, `g` to toggle modes. |
+| `ntcharts-heatpicture-perlin` | [examples/heatpicture/perlin](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/heatpicture/perlin/main.go) | Animated 2D Perlin-noise field rendered through `heatpicture` at full Kitty-graphics resolution (smooth sub-cell gradients) with Glyph fallback. `<space>` start/stop, `t` toggle modes, `F` cycle sampling factor. |
 
-<a href="./cmd/ntcharts-lorem-picsum/README.md" alt="ntcharts-lorem-picsum readme"><img src="cmd/ntcharts-lorem-picsum/demo.gif" alt="ntcharts-lorem-picsum gif" width="600"/></a>
+<a href="https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/cmd/ntcharts-lorem-picsum/README.md" alt="ntcharts-lorem-picsum readme"><img src="https://raw.githubusercontent.com/NimbleMarkets/ntcharts/v2.11.0/cmd/ntcharts-lorem-picsum/demo.gif" alt="ntcharts-lorem-picsum gif" width="600"/></a>
 
-<a href="./cmd/ntcharts-ohlc/README.md" alt="ntcharts-ohlc readme"><img src="cmd/ntcharts-ohlc/demo.gif" alt="ntcharts-ohlc gif" width="600"/></a>
+<a href="https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/cmd/ntcharts-ohlc/README.md" alt="ntcharts-ohlc readme"><img src="https://raw.githubusercontent.com/NimbleMarkets/ntcharts/v2.11.0/cmd/ntcharts-ohlc/demo.gif" alt="ntcharts-ohlc gif" width="600"/></a>
 
 ## Multi-surface rendering (`spec` package)
+
+See the [runnable spec examples](./spec/example_test.go) for each chart type.
 
 The [`spec` package](./spec/README.md) defines a neutral, surface-agnostic
 chart specification. A single `spec.Spec` value can be rendered to the terminal
@@ -97,7 +108,7 @@ Please note that the `v2` designation is for BubbleTea API compatibility.  Despi
 
 ## Usage
 
-See the [`examples` folder](./examples/README.md) for code samples and visuals of each type.
+See the [`examples` folder](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md) for code samples and visuals of each type.
 
 The optional chartpicture integration is a separate module, so core users do not
 inherit its chart-rendering dependencies. Starting with v2.4.0, use:
@@ -138,7 +149,7 @@ func main() {
 
 This example produces the following canvas with Lip Gloss foreground color:
 
-<img src="examples/usage/canvas.png" alt="canvas png" width='50'/>
+<img src="https://raw.githubusercontent.com/NimbleMarkets/ntcharts/v2.11.0/examples/usage/canvas.png" alt="canvas png" width='50'/>
 
 #### Bar Chart
 
@@ -173,7 +184,7 @@ func main() {
 
 This example produces the following bar chart with green and red bars:
 
-<img src="examples/usage/barchart.png" alt="barchart png" width='80'/>
+<img src="https://raw.githubusercontent.com/NimbleMarkets/ntcharts/v2.11.0/examples/usage/barchart.png" alt="barchart png" width='80'/>
 
 #### Streamline Chart
 ```go
@@ -261,7 +272,7 @@ axes. Both can shrink the displayed Y range when a spike leaves the window;
 neither changes the existing auto-range flags. Empty windows leave Y unchanged.
 `TrimBefore` releases discarded storage and leaves ranges unchanged. Keep a
 sample before the viewport if you need interpolation at its left edge.
-See the [rolling throughput example](./examples/linechart/throughput).
+See the [rolling throughput example](https://github.com/NimbleMarkets/ntcharts/tree/v2.11.0/examples/linechart/throughput).
 
 #### Waveline Chart
 ```go
@@ -302,7 +313,7 @@ This example produces the following waveline chart:
 
 #### Log scales
 
-The [`logscale` example](./examples/README.md#log-scale) shows it live.
+The [`logscale` example](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#log-scale) shows it live.
 
 The line charts can space either axis logarithmically (base 10), so each
 decade takes the same length of axis. Set `linechart.ScaleLog` with
@@ -365,7 +376,7 @@ This example produces the following chart:
 
 #### Dual Y axes
 
-The [`dualaxis` example](./examples/README.md#dual-y-axes) shows it live.
+The [`dualaxis` example](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#dual-y-axes) shows it live.
 
 A line chart can show a second Y axis on the right, with its own range,
 scale (linear or log), label formatter, and label style, so two series on
@@ -507,7 +518,7 @@ func main() {
 
 This example produces the following sparkline:
 
-<img src="examples/usage/sparkline.png" alt="sparkline png" width='100'/>
+<img src="https://raw.githubusercontent.com/NimbleMarkets/ntcharts/v2.11.0/examples/usage/sparkline.png" alt="sparkline png" width='100'/>
 
 `DrawQuadrants()` fits two values in each column using quadrant block elements, doubling the horizontal resolution at half-row vertical resolution.  The same 10 values in a sparkline half as wide:
 
@@ -527,7 +538,7 @@ sl.DrawQuadrants()
 
 #### Heat Map
 
-Heat Maps map values to colors on a 2D grid.  The following example creates a heatmap of the function `sin(sqrt(x^2 + y^2))`.   There are more examples in the [`examples` README](./examples/README.md#heatmap).
+Heat Maps map values to colors on a 2D grid.  The following example creates a heatmap of the function `sin(sqrt(x^2 + y^2))`.   There are more examples in the [`examples` README](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#heatmap).
 
 ```go
 package main
@@ -553,9 +564,9 @@ func main() {
 }
 ```
 
-This example [(source)](./examples/heatmap/simple/main.go) produces the following heatmap:
+This example [(source)](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/heatmap/simple/main.go) produces the following heatmap:
 
-<img src="examples/usage/heatmap.png" alt="simple heatmap png" width='100'/>
+<img src="https://raw.githubusercontent.com/NimbleMarkets/ntcharts/v2.11.0/examples/usage/heatmap.png" alt="simple heatmap png" width='100'/>
 
 ## Open Collaboration
 
@@ -582,7 +593,7 @@ This project is released under the [MIT License](https://en.wikipedia.org/wiki/M
 
   * The *Nimby Flame* image, [`./web/_assets/NimbyFlame.svg`](./web/_assets/NimbyFlame.svg) remains **All Rights Reserved** by Neomantra Corp.  You may use it only in unmodified form and only as part of this project (e.g., in forks or distributions of the project).  You may **not** extract it for unrelated use, modify it, or redistribute it separately without explicit permission.
 
-  * The *1-bit Hokusai Wave* image [`./examples/picture/Fuji-01.png`](./examples/picture/Fuji-01.png) is from [the artist' blog](https://www.hypertalking.com/2023/05/08/1-bit-pixel-art-of-hokusais-the-great-wave-off-kanagawa/) and licensed under [Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License](http://creativecommons.org/licenses/by-nc-nd/4.0/).
+  * The *1-bit Hokusai Wave* image [`./examples/picture/Fuji-01.png`](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/picture/Fuji-01.png) is from [the artist' blog](https://www.hypertalking.com/2023/05/08/1-bit-pixel-art-of-hokusais-the-great-wave-off-kanagawa/) and licensed under [Creative Commons Attribution-NonCommercial-NoDerivatives 4.0 International License](http://creativecommons.org/licenses/by-nc-nd/4.0/).
 
 Copyright (c) 2024-2026 [Neomantra Corp](https://www.neomantra.com).   
 

@@ -41,7 +41,7 @@ pic.SetSize(cols, rows)
 cmd := pic.SetImage(grid.Image())
 ```
 
-See `examples/picture/grid` for a complete Bubble Tea example with movement,
+See [the picture grid demo](https://github.com/NimbleMarkets/ntcharts/tree/v2.11.0/examples/picture/grid) for a complete Bubble Tea example with movement,
 wall collision, cell-size updates, and Glyph/Kitty toggling.
 
 If the terminal reports its actual cell pixel size, pass those values into
@@ -106,7 +106,7 @@ placeholder construction.
 
 ## Running inside Tmux
 
-When running your TUI inside [`tmux`](https://github.com/tmux/tmux/wiki) Terminal Multiplexer, raw Kitty graphics protocol escape sequences are typically blocked or stripped by `tmux`.   To resolve this, [`picture`](./examples/README.md#picture) supports wrapping these sequences inside tmux's DCS passthrough sequences.
+When running your TUI inside [`tmux`](https://github.com/tmux/tmux/wiki) Terminal Multiplexer, raw Kitty graphics protocol escape sequences are typically blocked or stripped by `tmux`.   To resolve this, [`picture`](https://github.com/NimbleMarkets/ntcharts/blob/v2.11.0/examples/README.md#picture) supports wrapping these sequences inside tmux's DCS passthrough sequences.
 
 ### Tmux Configuration Requirement
 

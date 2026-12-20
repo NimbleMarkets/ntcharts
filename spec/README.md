@@ -11,7 +11,7 @@ truth:
 - **Web** — via `echarts.ToECharts(s)` → a go-echarts/v2 chart (`*charts.Bar`,
   `*charts.Line`, …). This surface lives in its own module,
   `github.com/NimbleMarkets/ntcharts/spec/echarts/v2` (directory
-  [`spec/echarts`](./echarts)), so the go-echarts dependency is only pulled
+  [`spec/echarts`](https://github.com/NimbleMarkets/ntcharts/tree/v2.11.0/spec/echarts)), so the go-echarts dependency is only pulled
   in by programs that render to the web; terminal consumers of
   `github.com/NimbleMarkets/ntcharts/v2/spec` never see it. It is released
   alongside the root module with the `spec/echarts/v2.X.Y` tag.
@@ -70,7 +70,8 @@ inside data zoom across both X axes. The default axis tooltip uses price-first
 series order followed by volume, without a JavaScript formatter. Any caller-added
 data zoom must also target `[]int{0, 1}`. Both grids share fixed margins.
 
-Run `go run ./examples/ohlc-volume -html /tmp/ohlc-volume.html` for a self-contained
+From a [repository checkout](https://github.com/NimbleMarkets/ntcharts/tree/v2.11.0/examples/ohlc-volume),
+run `go run ./examples/ohlc-volume -html /tmp/ohlc-volume.html` for a self-contained
 sample with weekend gaps, terminal rendering and optional HTML export.
 
 ## Status
@@ -457,7 +458,7 @@ Time-series specs can also mix line and bar series by setting
 braille lines just like the other series. In ECharts rendering, `Type: "bar"`
 series are overlaid as real bars. Either kind of series goes on the right-hand
 axis with `YAxis: spec.YAxisRight` and a `Y2Axis` (see "Dual Y axes" above).
-See `examples/combo-timeseries-bar` for a complete example.
+See [the time-series combo example](https://github.com/NimbleMarkets/ntcharts/tree/v2.11.0/examples/combo-timeseries-bar) for a complete example.
 
 ## Running the tests
 
@@ -595,7 +596,7 @@ charts retain their existing builders. The ECharts adapter retains its existing
 time-series bar-overlay support; the terminal explicitly rejects those mixed
 time-series specs instead of silently drawing bars as lines.
 
-Run the self-contained example from the repository root:
+Run the [categorical combo example](https://github.com/NimbleMarkets/ntcharts/tree/v2.11.0/examples/combo-categorical) from the repository root.
 
 ```sh
 go run ./examples/combo-categorical -width 72 -height 18

@@ -1,7 +1,14 @@
 // ntcharts - Copyright (c) 2024 Neomantra Corp.
 
 // Package streamlinechart implements a linechart that draws lines
-// going from the right of the chart to the left of the chart
+// going from the right of the chart to the left of the chart.
+//
+//	m := streamlinechart.New(10, 5)
+//	for _, v := range []float64{1, 2, 4, 3, 1, 2, 3, 4} {
+//	    m.Push(v)
+//	}
+//	m.Draw()
+//	fmt.Println(m.View())
 package streamlinechart
 
 import (

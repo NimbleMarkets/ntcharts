@@ -1,6 +1,15 @@
 // ntcharts - Copyright (c) 2024 Neomantra Corp.
 
-// Package wavelinechart implements a linechart that draws wave lines on the graph
+// Package wavelinechart implements a linechart that draws wave lines on the graph.
+//
+// Import canvas from github.com/NimbleMarkets/ntcharts/v2/canvas.
+//
+//	m := wavelinechart.New(12, 6, wavelinechart.WithXYRange(0, 9, 0, 4))
+//	for x, y := range []float64{1, 2, 3, 4, 3, 2, 1, 0, 1, 2} {
+//	    m.Plot(canvas.Float64Point{X: float64(x), Y: y})
+//	}
+//	m.Draw()
+//	fmt.Println(m.View())
 package wavelinechart
 
 import (

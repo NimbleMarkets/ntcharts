@@ -1,7 +1,20 @@
 // ntcharts - Copyright (c) 2024 Neomantra Corp.
 
 // Package timeserieslinechart implements a linechart that draws lines
-// for time series data points
+// for time series data points.
+//
+// Use Push and Draw for one series, PushDataSet and DrawAll for several,
+// or DrawCandle for open, high, low and close data sets.
+//
+//	start := time.Date(2026, 1, 1, 0, 0, 0, 0, time.UTC)
+//	m := timeserieslinechart.New(22, 6,
+//	    timeserieslinechart.WithTimeRange(start, start.Add(48*time.Hour)))
+//	for i, v := range []float64{1, 4, 2} {
+//	    t := start.AddDate(0, 0, i)
+//	    m.Push(timeserieslinechart.TimePoint{Time: t, Value: v})
+//	}
+//	m.Draw()
+//	fmt.Println(m.View())
 package timeserieslinechart
 
 // https://en.wikipedia.org/wiki/Moving_average

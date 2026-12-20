@@ -11,6 +11,16 @@
 // universality for a visually smooth gradient field (true per-pixel
 // resolution under Kitty, no cell-quantization artifacts) and is the right
 // fit for function-driven demos like Perlin noise.
+//
+// For a single frame, run the sampling command synchronously. In a Bubble Tea
+// program, return the command and forward its message to Update.
+//
+//	m := heatpicture.New()
+//	m.SetSize(8, 2)
+//	m.SetColorScale([]color.Color{color.Black, color.White})
+//	cmd := m.SetSampler(func(x, y float64) float64 { return (x + y) / 2 })
+//	m.Update(cmd())
+//	fmt.Println(m.View().Content)
 package heatpicture
 
 import (
