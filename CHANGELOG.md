@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+ * feat(echarts): Draw reference lines, category targets and zero lines. Show formatted bar values and net stack totals with `Options.ShowValues`.
  * feat(echarts): Render floating bars, waterfalls, Gantt charts, ranged dots and box plots with endpoint labels and summary whiskers.
  * feat(echarts): Export matrix and sparse heatmaps with top-down row labels, continuous colour scales, and stepped classes from `Heat.Breaks`.
  * fix(spec): Preserve exact heatmap colours when the gradient supplies one stop per class.

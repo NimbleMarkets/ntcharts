@@ -14,7 +14,8 @@ func toEChartsCombo(s spec.Spec) (*charts.Bar, error) {
 		return nil, err
 	}
 	left, right := yAxisOpt(s.YAxis, "left"), yAxisOpt(*s.Y2Axis, "right")
-	left.Min, left.Max, right.Min, right.Max = c.Min, c.Max, c.Min2, c.Max2
+	left.Min, left.Max = includeReferences(s, c.Labels, c.Min, c.Max)
+	right.Min, right.Max = c.Min2, c.Max2
 	left.AxisLabel, err = numericAxisLabel(s.YAxis.Format, spec.ComboSeriesColor(s, c.BarIndex))
 	if err != nil {
 		return nil, err
@@ -35,6 +36,9 @@ func toEChartsCombo(s spec.Spec) (*charts.Bar, error) {
 		// A typed nil pointer inside Value serializes as JSON null rather than
 		// omitting the field, preserving the category slot on the web.
 		bars[i] = opts.BarData{Value: c.Bars[i]}
+		if s.Options.ShowValues && c.Bars[i] != nil {
+			bars[i].Label = barLabel(s, *c.Bars[i])
+		}
 		lines[i] = opts.LineData{Value: c.Line[i]}
 	}
 	bar.AddSeries(s.Data.Series[c.BarIndex].Name, bars, charts.WithItemStyleOpts(opts.ItemStyle{Color: spec.ComboSeriesColor(s, c.BarIndex)}))
@@ -46,5 +50,6 @@ func toEChartsCombo(s spec.Spec) (*charts.Bar, error) {
 		charts.WithLineStyleOpts(opts.LineStyle{Color: color}), charts.WithItemStyleOpts(opts.ItemStyle{Color: color}))
 	// ECharts' line series has a higher default z than bars. Add it last too.
 	bar.Overlap(line)
+	addReferences(&bar.RectChart, s, c.Labels)
 	return bar, nil
 }

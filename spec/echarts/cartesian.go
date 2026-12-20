@@ -72,6 +72,8 @@ func toEChartsCartesian(s spec.Spec) (any, error) {
 			scatter.AddSeries(ser.Name, points, style...)
 		}
 	}
+	labels, _ := x.Data.([]string)
+	addReferences(chart, s, labels)
 	if line != nil {
 		return line, nil
 	}

@@ -54,6 +54,7 @@ func toEChartsRangeBar(s spec.Spec) (*charts.Bar, error) {
 	if math.IsInf(lo, 1) {
 		lo, hi = 0, 1
 	}
+	lo, hi = includeReferences(s, categories.labels, lo, hi)
 	if s.YAxis.Min != nil {
 		lo = *s.YAxis.Min
 	}
@@ -114,6 +115,7 @@ func toEChartsRangeBar(s spec.Spec) (*charts.Bar, error) {
 		custom.AddSeries(ser.Name, data, options...)
 	}
 	bar.Overlap(custom)
+	addReferences(&bar.RectChart, s, categories.labels)
 	return bar, nil
 }
 

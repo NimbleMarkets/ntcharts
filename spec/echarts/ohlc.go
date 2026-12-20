@@ -54,6 +54,7 @@ func toEChartsOHLC(s spec.Spec) (*charts.Kline, error) {
 	k.SetXAxis(labels)
 	k.AddSeries(s.Data.Series[0].Name, candles, charts.WithItemStyleOpts(opts.ItemStyle{Color: colors[0], Color0: colors[1], BorderColor: colors[0], BorderColor0: colors[1]}))
 	if !s.HasVolume() {
+		addReferences(&k.RectChart, s, labels)
 		return k, nil
 	}
 	// Equal fixed margins keep the two category scales aligned even when their
@@ -73,5 +74,6 @@ func toEChartsOHLC(s spec.Spec) (*charts.Kline, error) {
 	bars.AddSeries("Volume", volumes, charts.WithBarChartOpts(opts.BarChart{XAxisIndex: 1, YAxisIndex: 1}))
 	// Price is first in series order, followed by volume in the linked axis tooltip.
 	k.Overlap(bars)
+	addReferences(&k.RectChart, s, labels)
 	return k, nil
 }

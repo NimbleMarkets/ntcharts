@@ -162,9 +162,10 @@ both:
 | `Show` / `ShowLabels` on axes | controls axis and tick visibility on supported charts | honoured on the configured axes, including the bottom time axis with OHLC volume |
 | `YAxis.Reverse` / `Y2Axis.Reverse` | reverses linear Y axes on line, scatter and timeseries charts | inverts each configured value axis independently |
 | `XAxis.TickLabels` (bar, combo, categorical line/scatter) | honoured — `TickLabels[i]` is drawn under category `i` in place of `Labels[i]`; an empty entry draws nothing and the label before it may run on across it | honoured for bars, combos and categorical line/scatter; the formatter leaves category names intact for tooltips |
-| `Options.ShowValues` (bar) | honoured — each bar's total is printed past its end, formatted by `YAxis.Format` (or compactly, e.g. `1.8k`, when that is unset); an unpinned range is widened to make room; a value that does not fit is left out | range bars show the formatted end value, ordinary bars ignore this option |
+| `Options.ShowValues` (bar) | honoured — each bar's total is printed past its end, formatted by `YAxis.Format` (or compactly, e.g. `1.8k`, when that is unset); an unpinned range is widened to make room; a value that does not fit is left out | honoured for individual bars, stack totals and range endpoints using `YAxis.Format` |
 | `Series.Symbol` (scatter, categorical scatter) | honoured — one single-width rune, default `•`; anything else fails `Validate` | **ignored** |
-| `Options.ZeroLine` (line, scatter, categorical line/scatter) | honoured — a dashed line at Y = 0 when the linear Y range crosses zero | **ignored** |
+| `Options.ZeroLine` (line, scatter, categorical line/scatter) | honoured — a dashed line at Y = 0 when the linear Y range crosses zero | honoured on the primary linear value axis |
+| `Spec.References` | plot rules and category targets on supported models | plot rules and category targets on Cartesian charts except heatmaps |
 | `Options.NiceTicks` (line, scatter, timeseries, ohlc, combo, categorical line/scatter) | honoured — linear value axes are labelled at round values and the Y range is widened to whole ticks, pinned bounds included, refitting on `Resize` (native `*linechart.Model` and single-pane OHLC still require rebuilding or redrawing marks on resize); log, time and category axes keep their own labels | **ignored** — ECharts picks its own round ticks |
 | `Options.LegendPosition` | the host draws the legend | `top` and `bottom` position a visible legend; `none` overrides `ShowLegend`; `series-end` uses default placement |
 | `Options.CandleStyle` (ohlc) | honoured — `""` or `CandleStyleLine` renders box-drawing line runes, `CandleStyleBlock` renders solid block bodies; unknown values error | **ignored** — terminal-only; ECharts renders native candlesticks |
@@ -367,7 +368,21 @@ spec/
   entries draw nothing. A bar keeps its category for hit-testing. A label may run on across the empty slots after it,
   so an ordered axis can be labelled every few categories
   (`"0"`, `""`, `""`, `"20"`, …) with each label whole.
-- **`Options.ShowValues`** prints each bar's value at its end. A value with
+- **`Spec.References`** adds rules to bar, line, scatter, time series and
+  OHLC charts on the web. For example, `spec.Reference{Value: 80, Label: "Goal"}`
+  marks 80 on the primary value axis. Add `Category: "West"` to draw a short
+  target marker on West alone. A horizontal bar chart moves the rule with
+  its value axis. For a domain rule, set `Axis: spec.ReferenceAxisX` and
+  supply a numeric value, a category name in `Category`, or Unix milliseconds
+  for time series. OHLC timestamps must match a candle. Unknown categories
+  and nonpositive log coordinates are skipped. The adapter appends an unnamed
+  scatter series so legend toggles leave the rules visible. Modular ECharts
+  builds need scatter, markLine and markPoint support for these annotations.
+- **`Options.ShowValues`** prints each bar's value at its end. Web charts
+  label each grouped bar, the end of each range and the net total of each
+  stack. A total belongs to the outermost segment of its sign. Legend toggles
+  can hide that segment and its label. Totals use the full input data.
+  In the terminal, a value with
   no room is left out: above a vertical bar that means one wider than the
   bar and its gap, or one that would touch the value before it on the same
   row, so on a

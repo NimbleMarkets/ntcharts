@@ -78,13 +78,22 @@ func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
 	}
 	bar := newBarChart(s, labels, yAxisOpt(s.YAxis, ""))
 	var seriesOpts []charts.SeriesOpts
+	var totals map[[2]int]*opts.Label
+	if s.Options.Stacked && s.Options.ShowValues {
+		totals = stackLabels(s)
+	}
 	if s.Options.Stacked {
 		seriesOpts = append(seriesOpts, charts.WithBarChartOpts(opts.BarChart{Stack: "total"}))
 	}
-	for _, ser := range s.Data.Series {
+	for i, ser := range s.Data.Series {
 		items := make([]opts.BarData, 0, len(ser.Values))
-		for _, p := range ser.Values {
+		for j, p := range ser.Values {
 			item := opts.BarData{Value: p.Y}
+			if totals != nil {
+				item.Label = totals[[2]int{i, j}]
+			} else if s.Options.ShowValues {
+				item.Label = barLabel(s, p.Y)
+			}
 			if ser.Color != "" {
 				item.ItemStyle = &opts.ItemStyle{Color: ser.Color}
 			}
@@ -93,6 +102,7 @@ func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
 		bar.AddSeries(ser.Name, items, seriesOpts...)
 	}
 
+	addReferences(&bar.RectChart, s, labels)
 	return bar, nil
 }
 
@@ -241,6 +251,7 @@ func toEChartsTimeSeries(s spec.Spec) (*charts.Line, error) {
 		line.Overlap(bar)
 	}
 
+	addReferences(&line.RectChart, s, nil)
 	return line, nil
 }
 

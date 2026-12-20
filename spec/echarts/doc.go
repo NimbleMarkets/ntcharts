@@ -17,6 +17,10 @@
 // horizontal orientation for a Gantt chart, StartSymbol and EndSymbol for
 // ranged dots, or Low, Mid and High for box plots. Render the returned
 // *charts.Bar to include the custom series drawing function.
+// Options.ShowValues labels individual bars, net stack totals and range
+// endpoints. On Cartesian charts other than heatmaps, use Spec.References
+// for axis rules and category targets and Options.ZeroLine for a baseline.
+// These annotations add an unnamed scatter series on the primary axes.
 // Heatmaps accept a row-major matrix or sparse cells. Set HeatData.Breaks
 // for discrete color classes or omit it for a continuous gradient.
 // For line and scatter charts, use spec.XAxisCategory for ordered slots
