@@ -3,6 +3,10 @@
 package echarts
 
 import (
+	"math"
+	"strconv"
+	"strings"
+
 	"github.com/NimbleMarkets/ntcharts/v2/spec"
 	"github.com/go-echarts/go-echarts/v2/opts"
 )
@@ -26,7 +30,7 @@ func barLabel(s spec.Spec, v float64) *opts.Label {
 			position = "left"
 		}
 	}
-	return textLabel(spec.FormatValue(s.YAxis.Format, v), position, "")
+	return textLabel(barValue(s.YAxis.Format, v), position, "")
 }
 
 // ECharts stacks signs separately. Put the net total on the outermost
@@ -61,4 +65,39 @@ func stackLabels(s spec.Spec) map[[2]int]*opts.Label {
 		labels[[2]int{i, j}] = barLabel(s, st.total)
 	}
 	return labels
+}
+
+// Spacers use category names, even when the displayed tick text is blank.
+func barSpacers(s spec.Spec, labels []string) []bool {
+	spacers := make([]bool, len(labels))
+	for i, label := range labels {
+		spacers[i] = label == ""
+	}
+	for _, ser := range s.Data.Series {
+		for i, p := range ser.Values {
+			if i < len(spacers) && p.Y != 0 {
+				spacers[i] = false
+			}
+		}
+	}
+	return spacers
+}
+
+// Match the terminal's default three significant digits. Round before
+// choosing the SI unit so that 999.9 becomes 1k.
+func barValue(f spec.Format, v float64) string {
+	if !f.IsZero() {
+		return spec.FormatValue(f, v)
+	}
+	v, _ = strconv.ParseFloat(strconv.FormatFloat(v, 'e', 2, 64), 64)
+	if v == 0 {
+		return "0"
+	}
+	if math.Abs(v) < 1000 || math.IsInf(v, 0) || math.IsNaN(v) {
+		return spec.FormatValue(f, v)
+	}
+	// At most two fractional digits remain after rounding to three figures.
+	text := spec.FormatValue(spec.Format{Kind: "si", Precision: new(2)}, v)
+	n := len(text) - 1
+	return strings.TrimSuffix(strings.TrimRight(text[:n], "0"), ".") + text[n:]
 }

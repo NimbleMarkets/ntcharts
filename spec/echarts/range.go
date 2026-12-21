@@ -61,24 +61,21 @@ func toEChartsRangeBar(s spec.Spec) (*charts.Bar, error) {
 	if s.YAxis.Max != nil {
 		hi = *s.YAxis.Max
 	}
-	if lo == hi {
-		if s.YAxis.Min == nil {
-			lo--
-		}
-		if s.YAxis.Max == nil {
-			hi++
-		}
+	if lo > hi {
+		return nil, fmt.Errorf("echarts: invalid range bar bounds")
 	}
-	s.YAxis.Min, s.YAxis.Max = &lo, &hi
-	value, err := cartesianAxis(s.YAxis, "y_axis", "")
+	value, err := rangeAxis(s.YAxis)
 	if err != nil {
 		return nil, err
 	}
 	s.XAxis.Type = spec.XAxisCategory
 	bar := newBarChart(s, categories.labels, value)
 	horizontal := s.Options.Orientation == spec.OrientationHorizontal
+	// ECharts does not expose boundaryGap on both axes through go-echarts.
+	// Encode extra space for labels, dots and whiskers as extent-only dimensions.
 	dims := []int{1, 2, 3, 4, 5}
-	encode := opts.Encode{X: 0, Y: dims, Tooltip: dims, ItemName: 0}
+	encode := opts.Encode{X: 0, Y: append(dims, 10, 11), Tooltip: dims, ItemName: 0}
+	padding := (hi - lo) * 0.05
 	if horizontal {
 		encode.X, encode.Y = encode.Y, encode.X
 	}
@@ -89,13 +86,13 @@ func toEChartsRangeBar(s spec.Spec) (*charts.Bar, error) {
 		var labels []string
 		for j, p := range ser.Values {
 			slot := slots[i][j]
-			// Dimensions 0..5 drive the axes and tooltips. The remaining
-			// dimensions select endpoint glyphs and a lane within this category.
+			// Dimensions 6..9 select endpoint glyphs and the category lane.
+			lower, upper := rangePadding(p, padding, s.Options.ShowValues)
 			data[j] = opts.CustomData{Value: []any{slot, rangeStart(p), p.Y, p.Low, p.Mid, p.High,
-				symbolCode(p.StartSymbol), symbolCode(p.EndSymbol), lanes[slot], counts[slot]}}
+				symbolCode(p.StartSymbol), symbolCode(p.EndSymbol), lanes[slot], counts[slot], lower, upper}}
 			lanes[slot]++
 			if s.Options.ShowValues {
-				labels = append(labels, spec.FormatValue(s.YAxis.Format, p.Y))
+				labels = append(labels, barValue(s.YAxis.Format, p.Y))
 			}
 		}
 		// Encode labels as data, including any user-supplied currency symbol.
@@ -132,4 +129,66 @@ func symbolCode(s string) rune {
 	}
 	r, _ := utf8.DecodeRuneInString(s)
 	return r
+}
+
+func rangeAxis(axis spec.YAxis) (opts.YAxis, error) {
+	format := axis.Format
+	temporal := axis.Format.Kind == "time"
+	if temporal {
+		axis.Format = spec.Format{}
+	}
+	value, err := cartesianAxis(axis, "y_axis", "")
+	if err != nil {
+		return value, err
+	}
+	// Keep unpinned bounds automatic, without extending positive spans to zero.
+	value.Scale = opts.Bool(true)
+	if temporal {
+		value.Type = spec.XAxisTime
+		layout := format.Layout
+		if layout == "" {
+			layout = "2006-01-02"
+		}
+		value.AxisLabel = labelVisibility(xAxisTimeLabelOpt(layout), axis.ShowLabels)
+	}
+
+	return value, nil
+}
+
+// Extend only decorated endpoints, keeping an ordinary zero baseline at zero.
+// Explicit pins override these dimensions just like the actual data.
+func rangePadding(p spec.DataPoint, pad float64, showValues bool) (lower, upper *float64) {
+	extend := func(v float64) {
+		if finiteValue(v, "") {
+			if lower == nil || v < *lower {
+				lower = &v
+			}
+			if upper == nil || v > *upper {
+				upper = &v
+			}
+		}
+	}
+	if p.Low != nil {
+		extend(*p.Low - pad)
+	}
+	if p.High != nil {
+		extend(*p.High + pad)
+	}
+	start := rangeStart(p)
+	if p.StartSymbol != "" {
+		extend(start - pad)
+		extend(start + pad)
+	}
+	if p.EndSymbol != "" {
+		extend(p.Y - pad)
+		extend(p.Y + pad)
+	}
+	if showValues {
+		if p.Y < start {
+			extend(p.Y - 2*pad)
+		} else {
+			extend(p.Y + 2*pad)
+		}
+	}
+	return
 }

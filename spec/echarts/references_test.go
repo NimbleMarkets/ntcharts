@@ -71,8 +71,8 @@ func TestReferenceBounds(t *testing.T) {
 	s = spec.Spec{Type: spec.ChartTypeBar, Width: 60, Height: 20, YAxis: spec.YAxis{Min: f64(1)},
 		Data:       spec.Data{Series: []spec.Series{{Name: "Span", Values: []spec.DataPoint{{X: "A", Y0: f64(4), Y: 8}}}}},
 		References: []spec.Reference{{Value: -1}, {Category: "A", Value: 12}}}
-	b, _ := renderRange(t, s)
-	if b.YAxisList[0].Min != 1.0 || b.YAxisList[0].Max != 12.0 {
+	b, html := renderRange(t, s)
+	if b.YAxisList[0].Min != 1.0 || b.YAxisList[0].Max != nil || !strings.Contains(html, `"coord":[0,12]`) || !strings.Contains(html, `[null,12]`) {
 		t.Fatal("range must include target and retain explicit minimum")
 	}
 }
@@ -174,5 +174,35 @@ func TestTimeReferences(t *testing.T) {
 	series := v.(*charts.Kline).MultiSeries
 	if len(series) != 3 || series[1].Name != "Volume" || series[2].YAxisIndex != 0 || series[2].MarkLines.Data[0].(map[string]any)["xAxis"] != 1 {
 		t.Fatal("expected event on the second candle of the price panel")
+	}
+}
+
+func TestSpacerAndCompactBarLabels(t *testing.T) {
+	s := spec.Spec{Type: spec.ChartTypeBar, Width: 60, Height: 20, Options: spec.Options{ShowValues: true},
+		XAxis: spec.XAxis{Labels: []string{"", "A", "", "B", "C"}, TickLabels: []string{"gap", "", "", "", ""}},
+		Data: spec.Data{Series: []spec.Series{
+			{Name: "A", Values: []spec.DataPoint{{}, {}, {Y: 2}, {Y: .1}, {Y: 1800}}},
+			{Name: "B", Values: []spec.DataPoint{{}, {}, {Y: -2}, {Y: .2}, {}}},
+		}}}
+	for _, stacked := range []bool{false, true} {
+		s.Options.Stacked = stacked
+		v, err := echarts.ToECharts(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		series := v.(*charts.Bar).MultiSeries
+		a, b := series[0].Data.([]opts.BarData), series[1].Data.([]opts.BarData)
+		if a[0].Label != nil || b[0].Label != nil {
+			t.Fatal("unnamed all-zero spacer labelled")
+		}
+		if a[1].Label == nil && b[1].Label == nil {
+			t.Fatal("named zero bar hidden by empty tick")
+		}
+		if a[2].Label == nil || !strings.Contains(string(a[4].Label.Formatter), "1.8k") {
+			t.Fatal("missing cancellation or compact label")
+		}
+		if stacked && !strings.Contains(string(b[3].Label.Formatter), "'0.3'") {
+			t.Fatalf("unexpected sum: %s", b[3].Label.Formatter)
+		}
 	}
 }

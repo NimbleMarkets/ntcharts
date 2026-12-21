@@ -105,7 +105,11 @@ Both surfaces draw descending spans and spans that cross zero. A point without
 `Y0` starts at zero, useful for waterfall totals. Use horizontal orientation
 for a Gantt chart. Set `StartSymbol` and `EndSymbol` for connected dots, or
 supply `Low` and `High` for whiskers and `Mid` for a median. Multiple ranges
-in one category appear side by side. Use a single linear value axis.
+in one category appear side by side. For a calendar schedule, supply Unix
+milliseconds for both endpoints and set
+`YAxis.Format = spec.Format{Kind: "time", Layout: "Jan 02"}`. The web adapter
+uses a time axis for these ranges. Unpinned bounds leave room for endpoint
+labels, symbols and whiskers. Explicit bounds take precedence.
 
 The terminal builds a `*spec.RangeBarModel`. The web adapter returns a
 `*charts.Bar` with custom series. Use its `Render` method to emit the
@@ -380,7 +384,9 @@ spec/
   builds need scatter, markLine and markPoint support for these annotations.
 - **`Options.ShowValues`** prints each bar's value at its end. Web charts
   label each grouped bar, the end of each range and the net total of each
-  stack. A total belongs to the outermost segment of its sign. Legend toggles
+  stack. With no format set, both surfaces round to three significant digits
+  and compact large values such as `1.8k`. Unnamed all-zero spacer categories
+  have no label. A total belongs to the outermost segment of its sign. Legend toggles
   can hide that segment and its label. Totals use the full input data.
   In the terminal, a value with
   no room is left out: above a vertical bar that means one wider than the

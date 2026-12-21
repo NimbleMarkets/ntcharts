@@ -8,6 +8,9 @@ func TestGoLayoutToECharts(t *testing.T) {
 	cases := []struct {
 		name, layout, want string
 	}{
+		{"month and day", "Jan 02", "{MMM} {dd}"},
+		{"full names", "Monday, January 02, 2006", "{eeee}, {MMMM} {dd}, {yyyy}"},
+		{"short names", "Mon Jan 02 06 03:04 PM", "{ee} {MMM} {dd} {yy} {hh}:{mm} {A}"},
 		{"go layout translated", "2006-01", "{yyyy}-{MM}"},
 		{"go layout with day", "2006-01-02", "{yyyy}-{MM}-{dd}"},
 		{"go layout with time", "15:04:05", "{HH}:{mm}:{ss}"},

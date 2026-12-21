@@ -18,7 +18,8 @@
 // For floating bars, set DataPoint.Y0 and Y to the start and end. Use
 // horizontal orientation for a Gantt chart, StartSymbol and EndSymbol for
 // ranged dots, or Low, Mid and High for box plots. Render the returned
-// *charts.Bar to include the custom series drawing function.
+// *charts.Bar to include the custom series drawing function. Calendar
+// schedules use Unix milliseconds and YAxis.Format.Kind set to "time".
 // Options.ShowValues labels individual bars, net stack totals and range
 // endpoints. On Cartesian charts other than heatmaps, use Spec.References
 // for axis rules and category targets and Options.ZeroLine for a baseline.

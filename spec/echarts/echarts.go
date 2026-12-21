@@ -79,6 +79,10 @@ func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
 	bar := newBarChart(s, labels, yAxisOpt(s.YAxis, ""))
 	var seriesOpts []charts.SeriesOpts
 	var totals map[[2]int]*opts.Label
+	var spacers []bool
+	if s.Options.ShowValues {
+		spacers = barSpacers(s, labels)
+	}
 	if s.Options.Stacked && s.Options.ShowValues {
 		totals = stackLabels(s)
 	}
@@ -89,10 +93,12 @@ func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
 		items := make([]opts.BarData, 0, len(ser.Values))
 		for j, p := range ser.Values {
 			item := opts.BarData{Value: p.Y}
-			if totals != nil {
-				item.Label = totals[[2]int{i, j}]
-			} else if s.Options.ShowValues {
-				item.Label = barLabel(s, p.Y)
+			if s.Options.ShowValues && (j >= len(spacers) || !spacers[j]) {
+				if totals != nil {
+					item.Label = totals[[2]int{i, j}]
+				} else {
+					item.Label = barLabel(s, p.Y)
+				}
 			}
 			if ser.Color != "" {
 				item.ItemStyle = &opts.ItemStyle{Color: ser.Color}
@@ -126,7 +132,7 @@ func newBarChart(s spec.Spec, labels []string, value opts.YAxis) *charts.Bar {
 		bar.SetGlobalOptions(
 			charts.WithXAxisOpts(opts.XAxis{
 				Type: value.Type, Name: value.Name, Min: value.Min, Max: value.Max,
-				Inverse: value.Inverse, Show: value.Show, AxisLabel: value.AxisLabel,
+				Scale: value.Scale, Inverse: value.Inverse, Show: value.Show, AxisLabel: value.AxisLabel,
 			}),
 			charts.WithYAxisOpts(opts.YAxis{
 				Type: category.Type, Name: category.Name, Data: labels,
@@ -342,7 +348,10 @@ func formattedYAxis(a spec.YAxis, position string) (opts.YAxis, error) {
 // goLayoutReplacer best-effort-translates the common Go time-layout tokens
 // into their ECharts axis-label template equivalents.
 var goLayoutReplacer = strings.NewReplacer(
-	"2006", "{yyyy}", "01", "{MM}", "02", "{dd}",
+	"2006", "{yyyy}", "06", "{yy}",
+	"January", "{MMMM}", "Jan", "{MMM}", "01", "{MM}",
+	"Monday", "{eeee}", "Mon", "{ee}", "02", "{dd}", "_2", "{d}",
+	"03", "{hh}", "PM", "{A}", "pm", "{a}",
 	"15", "{HH}", "04", "{mm}", "05", "{ss}",
 )
 
