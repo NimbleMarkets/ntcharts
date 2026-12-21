@@ -154,6 +154,9 @@ func TestTemporalGantt(t *testing.T) {
 		YAxis:   spec.YAxis{Format: spec.Format{Kind: "time", Layout: "Jan 02"}, Min: f64(1767571200000)},
 		Data:    spec.Data{Series: []spec.Series{{Name: "Plan", Values: []spec.DataPoint{{X: "Design", Y0: f64(1768780800000), Y: 1771200000000}}}}}}
 	bar, html := renderRange(t, s)
+	if bar.JSON()["useUTC"] != true || !strings.Contains(html, `"useUTC":true`) {
+		t.Fatal("Gantt ticks must use the same UTC dates as endpoint labels")
+	}
 	x := bar.XAxisList[0]
 	if x.Type != "time" || x.Min != *s.YAxis.Min || x.Max != nil || x.AxisLabel.Formatter != "{MMM} {dd}" || !strings.Contains(html, "Feb%2016") {
 		t.Fatalf("expected temporal axis and February endpoint, got %+v", x)
@@ -161,6 +164,9 @@ func TestTemporalGantt(t *testing.T) {
 	s.Options.Orientation = spec.OrientationVertical
 	s.YAxis.Format.Layout = ""
 	bar, _ = renderRange(t, s)
+	if bar.JSON()["useUTC"] != true {
+		t.Fatal("vertical time axis must use UTC")
+	}
 	if y := bar.YAxisList[0]; y.Type != "time" || y.AxisLabel.Formatter != "{yyyy}-{MM}-{dd}" {
 		t.Fatalf("default date layout: %+v", y)
 	}

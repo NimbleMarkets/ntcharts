@@ -112,6 +112,14 @@ func toEChartsBar(s spec.Spec) (*charts.Bar, error) {
 	return bar, nil
 }
 
+// ECharts defaults to local time. Set the top-level option so calendar ticks
+// use the same UTC boundaries as spec.FormatValue and the terminal renderer.
+type utcTimeAxis struct {
+	charts.BaseConfigurationVisitor
+}
+
+func (utcTimeAxis) Visit(chart map[string]any) { chart["useUTC"] = true }
+
 // newBarChart shares category order, axis orientation and styling between
 // ordinary bars and custom range marks.
 func newBarChart(s spec.Spec, labels []string, value opts.YAxis) *charts.Bar {
@@ -120,6 +128,9 @@ func newBarChart(s spec.Spec, labels []string, value opts.YAxis) *charts.Bar {
 	kind := s.XAxis.Type
 	if horizontal || kind == "" {
 		kind = spec.XAxisCategory
+	}
+	if kind == spec.XAxisTime || value.Type == spec.XAxisTime {
+		bar.Accept(utcTimeAxis{})
 	}
 	category := xAxisOpt(s.XAxis, kind)
 	if s.XAxis.Reverse {
@@ -177,6 +188,7 @@ func toEChartsTimeSeries(s spec.Spec) (*charts.Line, error) {
 		return nil, fmt.Errorf("y_axis: %w", err)
 	}
 	line := charts.NewLine()
+	line.Accept(utcTimeAxis{})
 
 	// A series on the right-hand axis (Series.YAxis == spec.YAxisRight) is
 	// drawn against the extended axis (index 1) built from Spec.Y2Axis.

@@ -108,7 +108,8 @@ supply `Low` and `High` for whiskers and `Mid` for a median. Multiple ranges
 in one category appear side by side. For a calendar schedule, supply Unix
 milliseconds for both endpoints and set
 `YAxis.Format = spec.Format{Kind: "time", Layout: "Jan 02"}`. The web adapter
-uses a time axis for these ranges. Unpinned bounds leave room for endpoint
+uses UTC for both range and time-series axes, keeping calendar ticks aligned
+with endpoint labels across time zones. Unpinned bounds leave room for endpoint
 labels, symbols and whiskers. Explicit bounds take precedence.
 
 The terminal builds a `*spec.RangeBarModel`. The web adapter returns a

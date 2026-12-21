@@ -113,6 +113,9 @@ func TestTimeSeriesAxisVisibilityAndReversal(t *testing.T) {
 		t.Fatal(err)
 	}
 	line := v.(*charts.Line)
+	if line.JSON()["useUTC"] != true {
+		t.Fatal("expected UTC time-series axis")
+	}
 	x, y, right := line.XAxisList[0], line.YAxisList[0], line.YAxisList[1]
 	if x.Name != "Date" || *x.AxisLabel.Show || x.AxisLabel.Formatter != "{yyyy}-{MM}" {
 		t.Fatalf("time axis: %+v", x)
