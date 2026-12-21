@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## Unreleased
+## v2.12.0 (unreleased)
 
  * fix(spec): Preserve combo bar fills under targets and crossing lines. Omit target labels wider than their category.
  * fix(echarts): Use UTC for time-series and temporal range axes so calendar ticks align with endpoint labels across time zones.
