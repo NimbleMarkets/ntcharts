@@ -5,7 +5,7 @@ go 1.26.8
 require (
 	charm.land/bubbletea/v2 v2.3.0
 	charm.land/lipgloss/v2 v2.1.1
-	github.com/NimbleMarkets/ntcharts/v2 v2.11.0
+	github.com/NimbleMarkets/ntcharts/v2 v2.12.0
 	github.com/charmbracelet/ultraviolet v0.0.0-20261204153200-39a299002c94
 	github.com/charmbracelet/x/ansi v0.12.0
 	// TinyGo 0.45.0 supports Go <= 1.26.x; wgpu >= v0.35.8 / gputypes >= v0.9.3 require Go 1.27.

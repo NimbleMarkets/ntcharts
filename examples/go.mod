@@ -6,9 +6,9 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.3.0
 	charm.land/lipgloss/v2 v2.1.1
-	github.com/NimbleMarkets/ntcharts/picture/chartpicture/v2 v2.11.0
-	github.com/NimbleMarkets/ntcharts/spec/echarts/v2 v2.11.0
-	github.com/NimbleMarkets/ntcharts/v2 v2.11.0
+	github.com/NimbleMarkets/ntcharts/picture/chartpicture/v2 v2.12.0
+	github.com/NimbleMarkets/ntcharts/spec/echarts/v2 v2.12.0
+	github.com/NimbleMarkets/ntcharts/v2 v2.12.0
 	github.com/aquilax/go-perlin v1.1.0
 	github.com/charmbracelet/ultraviolet v0.0.0-20261204153200-39a299002c94
 	github.com/charmbracelet/x/ansi v0.12.0
