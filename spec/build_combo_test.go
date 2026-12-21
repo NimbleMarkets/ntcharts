@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
+	"charm.land/lipgloss/v2"
 	"github.com/NimbleMarkets/ntcharts/v2/barchart"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas/runes"
@@ -368,5 +369,58 @@ func TestComboReferences(t *testing.T) {
 	}
 	if m := got.(*ComboModel); m.ViewMaxY() != 50 || strings.Contains(m.View(), "changed") {
 		t.Fatal("out-of-bounds rule overrode pin")
+	}
+}
+
+func TestComboTargetBackground(t *testing.T) {
+	s := comboSpec()
+	s.YAxis = YAxis{Min: new(0.0), Max: new(10.0)}
+	s.Y2Axis = &YAxis{Min: new(0.0), Max: new(10.0)}
+	s.Data.Series[0].Values = []DataPoint{{Y: 10, Mark: meta("bar")}}
+	s.Data.Series[1].Values = []DataPoint{{Y: 5}, {Y: 5}}
+	s.References = []Reference{{Category: "C", Value: 5, Color: "#ff0000"}}
+	interactive, err := BuildInteractive(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := interactive.Model().(*ComboModel)
+	// The line starts at the center of C, leaving the left half of the target visible.
+	center := canvas.Point{X: comboCenter(m, 0), Y: (m.GraphHeight() + 1) / 2}
+	left := center
+	left.X--
+	marker, line := m.Canvas.Cell(left), m.Canvas.Cell(center)
+	if marker.Rune != '━' || !isBraille(line.Rune) {
+		t.Fatalf("expected target and crossing at %v, got %q and %q\n%s", center, marker.Rune, line.Rune, m.View())
+	}
+	for _, cell := range []canvas.Cell{marker, line} {
+		if !reflect.DeepEqual(cell.Style.GetBackground(), m.barStyle.GetForeground()) {
+			t.Errorf("lost bar fill under %q", cell.Rune)
+		}
+	}
+	if _, err := interactive.Highlight("bar"); err != nil {
+		t.Fatal(err)
+	}
+	selected := interactive.Model().(*ComboModel).Canvas.Cell(left)
+	if !reflect.DeepEqual(selected.Style.GetForeground(), lipgloss.Color("0")) || !reflect.DeepEqual(selected.Style.GetBackground(), lipgloss.Color("11")) {
+		t.Fatal("selected target lacks dark ink on accent fill")
+	}
+}
+
+func TestComboTargetLabelFitsSlot(t *testing.T) {
+	s := comboSpec()
+	s.Width = 48
+	const label = "界界界界界界界界界界"
+	s.References = []Reference{{Category: "B", Value: 10, Label: label}}
+	got, err := Build(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := got.(*ComboModel)
+	if strings.Contains(stripAnsi(m.View()), label) {
+		t.Fatal("wide label spilled across the left edge of the last category")
+	}
+	m.Resize(96, s.Height)
+	if !strings.Contains(stripAnsi(m.View()), label) {
+		t.Fatal("label missing after widening the category")
 	}
 }

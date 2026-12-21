@@ -169,7 +169,8 @@ func (m *ComboModel) draw(hits lineHits) {
 			y := min(h-1, row(target.Value))
 			style := refStyle(target, m.AxisStyle)
 			for x := center - width/2; x <= center+width/2; x++ {
-				m.Canvas.SetCell(canvas.Point{X: start + x, Y: y}, canvas.NewCellWithStyle('━', style))
+				p := canvas.Point{X: start + x, Y: y}
+				m.Canvas.SetCell(p, canvas.NewCellWithStyle('━', comboOverlay(style, m.Canvas.Cell(p))))
 			}
 		}
 	}
@@ -226,12 +227,7 @@ func (m *ComboModel) draw(hits lineHits) {
 				continue
 			}
 			p := canvas.Point{X: start + x, Y: y}
-			style := m.lineStyle
-			if under := m.Canvas.Cell(p); under.Rune == '█' {
-				// A braille rune replaces the entire cell. Carry the solid
-				// bar into its background so the line doesn't punch holes.
-				style = style.Background(under.Style.GetForeground())
-			}
+			style := comboOverlay(m.lineStyle, m.Canvas.Cell(p))
 			m.Canvas.SetCell(p, canvas.NewCellWithStyle(r, style))
 		}
 	}
@@ -241,8 +237,20 @@ func (m *ComboModel) draw(hits lineHits) {
 			if target.Label == "" || target.Value < m.data.Min || target.Value > m.data.Max {
 				continue
 			}
-			endX := start + (i+1)*w/n - 1
-			drawRefLabel(&m.Model, target.Label, endX, min(h-1, row(target.Value)), refStyle(target, m.AxisStyle))
+			startX, endX := start+i*w/n, start+(i+1)*w/n-1
+			drawRefLabel(&m.Model, target.Label, startX, endX, min(h-1, row(target.Value)), refStyle(target, m.AxisStyle))
 		}
 	}
+}
+
+// Each glyph replaces the entire cell. Preserve the bar fill through
+// successive target and Braille overlays without using the target ink as fill.
+func comboOverlay(style lipgloss.Style, under canvas.Cell) lipgloss.Style {
+	switch under.Rune {
+	case runes.FullBlock:
+		return style.Background(under.Style.GetForeground())
+	case '━':
+		return style.Background(under.Style.GetBackground())
+	}
+	return style
 }

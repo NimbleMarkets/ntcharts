@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+ * fix(spec): Preserve combo bar fills under targets and crossing lines. Omit target labels wider than their category.
  * fix(echarts): Render temporal Gantt bars with calendar ticks and translate Go month names, weekdays and two-digit years. Let unpinned range axes scale around labels, whiskers and dots.
  * fix(echarts): Skip unnamed all-zero group spacers and use compact default value labels for bars, stacks and ranges.
  * feat(spec): Expose the current chart through `InteractiveModel.Model()` and avoid building interactive charts twice.

@@ -170,7 +170,7 @@ func drawLineReferences(m *linechart.Model, s Spec, labels []string, centers []i
 					continue
 				}
 				if drawLabels {
-					drawRefLabel(m, ref.Label, endX, pt.Y, style)
+					drawRefLabel(m, ref.Label, startX, endX, pt.Y, style)
 				} else {
 					for col := startX; col <= endX; col++ {
 						p := canvas.Point{X: col, Y: pt.Y}
@@ -188,7 +188,7 @@ func drawLineReferences(m *linechart.Model, s Spec, labels []string, centers []i
 			}
 			y = max(topY, min(y, botY))
 			if drawLabels {
-				drawRefLabel(m, ref.Label, endX, y, style)
+				drawRefLabel(m, ref.Label, startX, endX, y, style)
 			} else {
 				for col := startX; col <= endX; col++ {
 					p := canvas.Point{X: col, Y: y}
@@ -248,15 +248,11 @@ func drawLineReferences(m *linechart.Model, s Spec, labels []string, centers []i
 	}
 }
 
-func drawRefLabel(m *linechart.Model, label string, endX, y int, style lipgloss.Style) {
+func drawRefLabel(m *linechart.Model, label string, startX, endX, y int, style lipgloss.Style) {
 	if label == "" {
 		return
 	}
 	w := ansi.StringWidth(label)
-	startX := 0
-	if m.YStep() > 0 {
-		startX = m.Origin().X + 1
-	}
 	if w <= 0 || w > endX-startX+1 {
 		return
 	}
