@@ -715,8 +715,11 @@ reference rules and `Options.ZeroLine`.
 ## Selectable marks
 
 `BuildInteractive(s)` opts into interaction for bar, scatter (numeric or categorical),
-and heatmap specs. `Build(s)` keeps its existing return types and behavior. Combos
-and other chart families are not supported by the interactive model yet.
+line (numeric or categorical), time series and heatmap specs. Bars include
+range charts and categorical combos. Call `Model()` to inspect the current
+terminal model and its axis geometry without building a second chart. It has
+the same concrete type as the result of `Build(s)`. Treat it as read-only
+and fetch it again after a redraw or resize.
 
 Attach `mark: {"id":"observation-1","fields":{"Country":"Japan","Sales":42}}`
 to a `DataPoint` or `HeatCell`. IDs must be nonempty and unique within the chart.

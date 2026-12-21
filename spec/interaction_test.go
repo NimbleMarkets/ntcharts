@@ -208,3 +208,27 @@ func TestInteractionBadgesWithoutColor(t *testing.T) {
 		}
 	}
 }
+
+func TestInteractiveCurrentModel(t *testing.T) {
+	m, err := BuildInteractive(comboSpec())
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := m.Model().(*ComboModel)
+	if first.View() != m.View() {
+		t.Fatal("wrong interactive model")
+	}
+	if err := m.Resize(80, 25); err != nil {
+		t.Fatal(err)
+	}
+	current := m.Model().(*ComboModel)
+	if current == first || current.GraphHeight() <= first.GraphHeight() || current.View() != m.View() {
+		t.Fatal("stale model after resize")
+	}
+	if err := m.Resize(0, 0); err == nil || m.Model() != current {
+		t.Fatal("failed resize replaced model")
+	}
+	if _, err := BuildInteractive(Spec{Type: ChartTypeHeatmap, Width: 40, Height: 12}); err == nil {
+		t.Fatal("missing heatmap accepted")
+	}
+}

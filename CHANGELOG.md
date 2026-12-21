@@ -4,6 +4,7 @@
 
  * fix(echarts): Render temporal Gantt bars with calendar ticks and translate Go month names, weekdays and two-digit years. Let unpinned range axes scale around labels, whiskers and dots.
  * fix(echarts): Skip unnamed all-zero group spacers and use compact default value labels for bars, stacks and ranges.
+ * feat(spec): Expose the current chart through `InteractiveModel.Model()` and avoid building interactive charts twice.
  * feat(echarts): Format time-series tick labels independently on the left and right Y axes using number, currency, percent or SI formats. Time-series charts reject time formatting on the Y axes.
  * feat(echarts): Draw reference lines, category targets and zero lines. Show formatted bar values and net stack totals with `Options.ShowValues`.
  * feat(echarts): Render floating bars, waterfalls, Gantt charts, ranged dots and box plots with endpoint labels and summary whiskers.

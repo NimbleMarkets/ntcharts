@@ -65,7 +65,8 @@ func BuildInteractive(s Spec) (*InteractiveModel, error) {
 	default:
 		return nil, fmt.Errorf("spec: interactive rendering supports bar, line, timeseries, scatter and heatmap")
 	}
-	if _, err := Build(s); err != nil {
+	// Validate before normalizing matrix data. draw builds the model with hit recording.
+	if err := s.Validate(); err != nil {
 		return nil, err
 	}
 	// Take ownership of all nested data, including arbitrary field maps.
@@ -231,6 +232,11 @@ func (m *InteractiveModel) Resize(w, h int) error {
 	}
 	return nil
 }
+
+// Model returns the current terminal model, with the same concrete type as
+// Build. Treat it as read-only and fetch it again after a redraw or resize.
+func (m *InteractiveModel) Model() any { return m.model }
+
 func (m *InteractiveModel) View() string { return m.model.View() }
 
 // Update handles arrows/Tab (inspect), Home/End, Space/Enter (toggle), Escape
