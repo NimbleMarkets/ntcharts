@@ -21,6 +21,8 @@ type ComboModel struct {
 	linechart.Model
 	raw, data           CategoricalCombo
 	tickLabels          []string
+	rules               []Reference
+	targets             map[string][]Reference
 	niceTicks           bool
 	barStyle, lineStyle lipgloss.Style
 }
@@ -47,6 +49,16 @@ func buildCombo(s Spec, hits lineHits) (*ComboModel, error) {
 		niceTicks:  s.Options.NiceTicks,
 		barStyle:   barStyle,
 		lineStyle:  lineStyle,
+	}
+	for _, ref := range s.References {
+		if ref.Category != "" && ref.Axis != ReferenceAxisX {
+			if m.targets == nil {
+				m.targets = make(map[string][]Reference)
+			}
+			m.targets[ref.Category] = append(m.targets[ref.Category], ref)
+		} else {
+			m.rules = append(m.rules, ref)
+		}
 	}
 	m.LabelStyle = barStyle
 	if s.Theme.Foreground != "" {
@@ -126,6 +138,8 @@ func (m *ComboModel) draw(hits lineHits) {
 			drawCategoryLabels(&m.Model, m.data.Labels, centers)
 		}
 	}
+	rules := Spec{References: m.rules}
+	drawLineReferences(&m.Model, rules, m.data.Labels, centers, false, false)
 	for i := range m.data.Labels {
 		// Partition the entire plot into slots; collisions in dense charts remain
 		// deterministic rather than dropping categories or shifting later points.
@@ -148,7 +162,16 @@ func (m *ComboModel) draw(hits lineHits) {
 				}
 			}
 		}
-
+		for _, target := range m.targets[m.data.Labels[i]] {
+			if target.Value < m.data.Min || target.Value > m.data.Max {
+				continue
+			}
+			y := min(h-1, row(target.Value))
+			style := refStyle(target, m.AxisStyle)
+			for x := center - width/2; x <= center+width/2; x++ {
+				m.Canvas.SetCell(canvas.Point{X: start + x, Y: y}, canvas.NewCellWithStyle('━', style))
+			}
+		}
 	}
 	// Work in braille-pixel coordinates, anchored to the exact bar centers.
 	g := graph.NewBrailleGrid(w, h, 0, float64(2*w-1), 0, float64(4*h-1))
@@ -210,6 +233,16 @@ func (m *ComboModel) draw(hits lineHits) {
 				style = style.Background(under.Style.GetForeground())
 			}
 			m.Canvas.SetCell(p, canvas.NewCellWithStyle(r, style))
+		}
+	}
+	drawLineReferences(&m.Model, rules, m.data.Labels, centers, false, true)
+	for i, label := range m.data.Labels {
+		for _, target := range m.targets[label] {
+			if target.Label == "" || target.Value < m.data.Min || target.Value > m.data.Max {
+				continue
+			}
+			endX := start + (i+1)*w/n - 1
+			drawRefLabel(&m.Model, target.Label, endX, min(h-1, row(target.Value)), refStyle(target, m.AxisStyle))
 		}
 	}
 }

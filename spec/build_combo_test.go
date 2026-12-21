@@ -339,3 +339,34 @@ func TestComboOverlayPreservesBarBackground(t *testing.T) {
 		}
 	}
 }
+
+func TestComboReferences(t *testing.T) {
+	s := comboSpec()
+	s.References = []Reference{{Value: 80, Label: "Goal"}, {Axis: ReferenceAxisX, Category: "A", Label: "Event"}, {Value: 30, Category: "C", Label: "Cap"}, {Value: 500, Category: "unknown"}}
+	got, err := Build(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := got.(*ComboModel)
+	if m.ViewMaxY() != 80 || m.data.Max2 != .3 {
+		t.Fatal("reference must widen only the primary axis")
+	}
+	s.References[0].Label = "changed"
+	for _, w := range []int{64, 92} {
+		m.Resize(w, 20)
+		view := stripAnsi(m.View())
+		for _, want := range []string{"Goal", "Event", "Cap", "┄", "┊", "━"} {
+			if !strings.Contains(view, want) {
+				t.Fatalf("missing %s at width %d\n%s", want, w, view)
+			}
+		}
+	}
+	s.YAxis.Max = new(50.0)
+	got, err = Build(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m := got.(*ComboModel); m.ViewMaxY() != 50 || strings.Contains(m.View(), "changed") {
+		t.Fatal("out-of-bounds rule overrode pin")
+	}
+}

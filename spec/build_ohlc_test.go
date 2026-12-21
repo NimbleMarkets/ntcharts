@@ -303,3 +303,49 @@ func TestBuildOHLCUnknownCandleStyleErrors(t *testing.T) {
 		t.Fatal("expected unknown candle_style error")
 	}
 }
+
+func TestOHLCReferences(t *testing.T) {
+	s := ohlcSpec()
+	s.Width, s.Height = 72, 22
+	event, _ := PointTime("2026-01-06")
+	s.References = []Reference{{Value: 120, Label: "Target"}, {Axis: ReferenceAxisX, Value: float64(event.UnixMilli()), Label: "Event"}}
+	price, err := buildOHLCPrice(s, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if price.ViewMaxY() != 120 {
+		t.Fatalf("expected target to widen price bounds, got %v", price.ViewMaxY())
+	}
+	for _, volume := range []bool{false, true} {
+		s.Options.Volume = volume
+		if volume {
+			s.Data.Series[0].OHLC[0].V = new(50.0)
+		}
+		got, err := Build(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if volume {
+			got.(*OHLCModel).Resize(80, 24)
+		}
+		view := stripAnsi(got.(interface{ View() string }).View())
+		for _, want := range []string{"Target", "Event", "┄", "┊"} {
+			if !strings.Contains(view, want) {
+				t.Fatalf("missing %s with volume=%v\n%s", want, volume, view)
+			}
+		}
+		if volume && strings.Contains(strings.Join(strings.Split(view, "\n")[17:], "\n"), "┊") {
+			t.Fatal("price reference leaked into volume")
+		}
+	}
+	s.YAxis.Max = new(115.0)
+	s.YAxis.Scale = ScaleLog
+	s.References = append(s.References, Reference{Value: -1, Label: "invalid"})
+	price, err = buildOHLCPrice(s, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if price.ViewMaxY() != 115 || strings.Contains(price.View(), "Target") || strings.Contains(price.View(), "invalid") {
+		t.Fatal("price axis ignored pins or log domain")
+	}
+}

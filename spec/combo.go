@@ -131,6 +131,17 @@ func ResolveCategoricalCombo(s Spec) (CategoricalCombo, error) {
 	if !ok {
 		lo, hi = 0, 0
 	}
+	// Category targets affect only the primary bar axis. Ignore targets for
+	// absent categories just as the renderer does.
+	for _, ref := range s.References {
+		if ref.Axis == ReferenceAxisX {
+			continue
+		}
+		if _, ok := indexes[ref.Category]; ref.Category != "" && !ok {
+			continue
+		}
+		lo, hi = math.Min(lo, ref.Value), math.Max(hi, ref.Value)
+	}
 	var err error
 	c.Min, c.Max, err = resolvePinnedYRange(leftAxis(s), math.Min(0, lo), math.Max(0, hi))
 	if err != nil {

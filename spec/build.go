@@ -1382,6 +1382,21 @@ func buildOHLCPrice(s Spec, labelWidth int) (*timeserieslinechart.Model, error) 
 		minP = math.Min(minP, p.L)
 		maxP = math.Max(maxP, p.H)
 	}
+	// Price references never affect the volume panel. A non-positive
+	// reference cannot be represented on a logarithmic price axis.
+	rules := Spec{YAxis: YAxis{Scale: s.YAxis.Scale}}
+	for _, ref := range s.References {
+		if ref.Category != "" {
+			continue
+		}
+		if ref.Axis != ReferenceAxisX {
+			if logY && !logOK(ref.Value) {
+				continue
+			}
+			minP, maxP = math.Min(minP, ref.Value), math.Max(maxP, ref.Value)
+		}
+		rules.References = append(rules.References, ref)
+	}
 	var err error
 	if logY {
 		minP, maxP, err = resolveLogYRange(leftAxis(s), minP, maxP, true)
@@ -1438,6 +1453,9 @@ func buildOHLCPrice(s Spec, labelWidth int) (*timeserieslinechart.Model, error) 
 			Block:          block,
 			SnapTimeBounds: labelWidth > 0,
 		})
+	// The reference painter fills empty cells, preserving candle bodies and wicks.
+	drawLineReferences(&m.Model, rules, nil, nil, true, false)
+	drawLineReferences(&m.Model, rules, nil, nil, true, true)
 	return &m, nil
 }
 

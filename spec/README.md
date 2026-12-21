@@ -373,7 +373,8 @@ spec/
   so an ordered axis can be labelled every few categories
   (`"0"`, `""`, `""`, `"20"`, …) with each label whole.
 - **`Spec.References`** adds rules to bar, line, scatter, time series and
-  OHLC charts on the web. For example, `spec.Reference{Value: 80, Label: "Goal"}`
+  OHLC charts on the web. Terminal combos apply value references to the bar axis,
+  and terminal OHLC charts draw references in the price panel. For example, `spec.Reference{Value: 80, Label: "Goal"}`
   marks 80 on the primary value axis. Add `Category: "West"` to draw a short
   target marker on West alone. A horizontal bar chart moves the rule with
   its value axis. For a domain rule, set `Axis: spec.ReferenceAxisX` and
