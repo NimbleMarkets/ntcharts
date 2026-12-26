@@ -1,5 +1,9 @@
 # CHANGELOG
 
+## v2.12.1 (unreleased)
+
+ * fix(barchart): Narrow the gaps when automatically sized bars would not fit with them. A chart too short or narrow for its bars and their gaps drew no bars, labels or values at all; it now draws every bar while there is a cell for each. `BarGap` returns the gap as drawn, and the one asked for returns when the chart is resized.
+
 ## v2.12.0 (2026-12-20)
 
  * fix(spec): Preserve combo bar fills under targets and crossing lines. Omit target labels wider than their category.

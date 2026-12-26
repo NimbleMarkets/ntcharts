@@ -66,7 +66,8 @@ type Model struct {
 	origin     canvas.Point //  start of axis line on canvas for graphing area
 
 	barWidth   int   // width of each bar on the canvas
-	barGap     int   // number of empty spaces between each bar on the canvas
+	barGap     int   // number of empty spaces asked for between each bar
+	drawnGap   int   // number of empty spaces drawn: barGap, or less if bars would not fit
 	barIndices []int // size of graphing area, index value is which bar will be drawn
 	labelWidth int   // columns reserved for labels when horizontal with axis
 
@@ -88,8 +89,9 @@ type Model struct {
 // and various options.
 // By default, barchart will automatically scale bar to new maximum
 // (and minimum, when values are negative) data values,
-// bar width to fill up the canvas and have one gap between bars, and display
-// bars vertically. When any value is negative the axis moves away from the
+// bar width to fill up the canvas and have one gap between bars (none where
+// the bars would not otherwise fit), and display bars vertically.
+// When any value is negative the axis moves away from the
 // edge so that bars can extend both above and below (or right and left of) it.
 // If the given data values are too small compared to the max value,
 // then it is possible that the rendering of the bars will not be accurate
@@ -104,6 +106,7 @@ func New(w, h int, opts ...Option) Model {
 		origin:       canvas.Point{X: 0, Y: h - 2},
 		barWidth:     1,
 		barGap:       1,
+		drawnGap:     1,
 		barIndices:   make([]int, max(w, 0)),
 		max:          1,
 		sf:           1,
@@ -238,15 +241,21 @@ func (m *Model) SetAxisLabels(labels []string) {
 
 // resetBarWidth will recalculate the width of each bar such that
 // the bars will fill up the graph if AutoBarWidth is enabled.
+// The gaps give way before the bars do: they narrow until each bar
+// has a cell, so long as the graph has that many.
 func (m *Model) resetBarWidth() {
+	m.drawnGap = m.barGap
 	if m.AutoBarWidth {
 		graphSize := m.Canvas.Width()
 		if m.horizontal {
 			graphSize = m.Canvas.Height()
 		}
 		dLen := len(m.data)
-		gaps := (dLen - 1) * m.barGap // total space used by gaps
-		size := graphSize - gaps      // total available space for bars
+		if dLen > 1 && graphSize >= dLen {
+			m.drawnGap = min(m.barGap, (graphSize-dLen)/(dLen-1))
+		}
+		gaps := (dLen - 1) * m.drawnGap // total space used by gaps
+		size := graphSize - gaps        // total available space for bars
 		if dLen > 0 {
 			m.barWidth = max(size/dLen, 0) // each bar width
 		}
@@ -257,7 +266,8 @@ func (m *Model) resetBarWidth() {
 // containing with bar to display for that row or column.
 // If AutoBarWidth is enabled, then will recompute
 // the bar widths such that the bars are as wide as possible
-// to fit the graph with the given bar gap.
+// to fit the graph with the given bar gap, or a narrower one
+// if they would not fit.
 // It is possible that the bar widths and bar gap is such
 // that the bars do not all fit on the graph.
 func (m *Model) resetBarIndices() {
@@ -294,7 +304,7 @@ func (m *Model) resetBarIndices() {
 		if barIdx >= barCount {
 			break
 		}
-		i += m.barGap
+		i += m.drawnGap
 	}
 }
 
@@ -379,9 +389,10 @@ func (m *Model) Scale() float64 {
 	return m.sf
 }
 
-// BarGap returns number of empty spaces between bars.
+// BarGap returns number of empty spaces drawn between bars. It is less than
+// the gap asked for when AutoBarWidth narrowed the gaps to fit every bar.
 func (m *Model) BarGap() int {
-	return m.barGap
+	return m.drawnGap
 }
 
 // BarWidth returns the bar width drawn for each bar.
@@ -490,6 +501,8 @@ func (m *Model) SetBarWidth(w int) {
 }
 
 // SetBarGap will set the number of empty spaces between each bar.
+// If AutoBarWidth is enabled, the gaps are drawn narrower than this
+// where the bars would not otherwise fit.
 func (m *Model) SetBarGap(g int) {
 	m.barGap = g
 	if m.barGap < 0 {
@@ -638,7 +651,7 @@ func (m *Model) drawValues() {
 		// A value is printed whole or not at all. One wider than its bar
 		// may use the gap beside it, and is moved off the edge of the
 		// chart, where there is no gap, back over the gap before the bar.
-		if tw > m.barWidth+m.barGap || tw > m.Canvas.Width() {
+		if tw > m.barWidth+m.drawnGap || tw > m.Canvas.Width() {
 			continue
 		}
 		x := max(0, min(i+(m.barWidth-tw)/2, m.Canvas.Width()-tw))

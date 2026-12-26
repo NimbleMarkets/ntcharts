@@ -108,6 +108,7 @@ func WithBarWidth(w int) Option {
 }
 
 // WithBarGap sets the empty spaces between bars when drawing.
+// Automatic sizing draws narrower gaps where the bars would not otherwise fit.
 func WithBarGap(g int) Option {
 	return func(m *Model) {
 		m.SetBarGap(g)

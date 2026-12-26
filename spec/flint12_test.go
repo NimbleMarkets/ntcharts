@@ -100,6 +100,37 @@ func TestReferencesAndBulletTargets(t *testing.T) {
 	}
 }
 
+// Targets are placed from the bars' width and gap, so they have to follow the
+// gap as drawn when a short chart has no room for the usual one.
+func TestTargetsStayOnTheirBarsInAShortChart(t *testing.T) {
+	v := view(t, Spec{
+		Type:    ChartTypeBar,
+		Width:   20,
+		Height:  3,
+		XAxis:   XAxis{Labels: []string{"A", "B", "C"}},
+		Options: Options{Orientation: OrientationHorizontal},
+		References: []Reference{
+			{Category: "A", Value: 10},
+			{Category: "C", Value: 10},
+		},
+		Data: Data{Series: []Series{
+			{Name: "actual", Values: []DataPoint{{Y: 4}, {Y: 10}, {Y: 6}}},
+		}},
+	})
+	rows := strings.Split(v, "\n")
+	if len(rows) != 3 {
+		t.Fatalf("got %d rows, want 3:\n%s", len(rows), v)
+	}
+	for i, want := range []bool{true, false, true} {
+		if !strings.Contains(rows[i], "█") {
+			t.Errorf("row %d has no bar:\n%s", i, v)
+		}
+		if got := strings.Contains(rows[i], "┃"); got != want {
+			t.Errorf("row %d has a target: %t, want %t:\n%s", i, got, want, v)
+		}
+	}
+}
+
 func TestSteppedHeatmapBreaks(t *testing.T) {
 	s := Spec{
 		Type:   ChartTypeHeatmap,
