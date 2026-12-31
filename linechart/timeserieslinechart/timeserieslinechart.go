@@ -452,7 +452,7 @@ func (m *Model) DrawDataSets(names []string) {
 			dataPoints, ok := m.graphPoints(n, ds)
 			dataLen := len(dataPoints)
 			if dataLen == 0 {
-				return
+				continue
 			}
 			// get sequence of line values for graphing
 			seqY, filled := m.getLineSequence(dataPoints, ok)
@@ -713,7 +713,7 @@ func (m *Model) DrawBrailleDataSets(names []string) {
 			dataPoints, ok := m.graphPoints(n, ds)
 			dataLen := len(dataPoints)
 			if dataLen == 0 {
-				return
+				continue
 			}
 			// draw lines from each point to the next point
 			bGrid := graph.NewBrailleGrid(m.GraphWidth(), m.GraphHeight(),
