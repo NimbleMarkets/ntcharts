@@ -2,6 +2,7 @@
 
 ## v2.12.1 (unreleased)
 
+ * fix(shaders): Show the Julia shader in browsers. It named a variable `smooth`, which WGSL reserves, so Chrome refused to compile it.
  * build: Require Go 1.27 in every module. Update to Bubble Tea v2.4.2, Lip Gloss v2.1.2 and, for the shaders example, wgpu v0.35.15.
  * build(wasm): Build the TinyGo demo with Go 1.27. The workspace replaces Ultraviolet with a fork that TinyGo can compile; a TinyGo program that imports ntcharts needs the same `replace` in its `go.mod`.
  * fix(barchart): Narrow the gaps when automatically sized bars would not fit with them. A chart too short or narrow for its bars and their gaps drew no bars, labels or values at all; it now draws every bar while there is a cell for each. `BarGap` returns the gap as drawn, and the one asked for returns when the chart is resized.

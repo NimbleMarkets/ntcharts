@@ -10,6 +10,6 @@ fn shade(uv: vec2<f32>) -> vec3<f32> {
   if(dot(z,z)>256.0) { break; }
  }
  if(count>98.0) { return palette(trap*4.0+t*0.025)*exp(-trap*8.0)*0.3; }
- let smooth=count+1.0-log2(max(log2(max(length(z),1.001)),0.001));
- return palette(smooth*(0.025+uni.detail*0.018)+t*0.03)*(0.45+0.55*exp(-trap*3.0));
+ let escape=count+1.0-log2(max(log2(max(length(z),1.001)),0.001));
+ return palette(escape*(0.025+uni.detail*0.018)+t*0.03)*(0.45+0.55*exp(-trap*3.0));
 }
