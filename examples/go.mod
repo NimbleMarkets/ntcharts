@@ -10,7 +10,7 @@ require (
 	github.com/NimbleMarkets/ntcharts/spec/echarts/v2 v2.12.0
 	github.com/NimbleMarkets/ntcharts/v2 v2.12.0
 	github.com/aquilax/go-perlin v1.1.0
-	github.com/charmbracelet/ultraviolet v0.0.0-20261229025949-248a43a2084f
+	github.com/charmbracelet/ultraviolet v0.0.0-20261229074204-f495e02b24d4
 	github.com/charmbracelet/x/ansi v0.12.4
 	github.com/go-analyze/charts v0.6.4
 	github.com/go-echarts/go-echarts/v2 v2.7.3

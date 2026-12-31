@@ -6,7 +6,7 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/bubbletea/v2 v2.4.2
 	charm.land/lipgloss/v2 v2.1.2
-	github.com/charmbracelet/ultraviolet v0.0.0-20261229025949-248a43a2084f
+	github.com/charmbracelet/ultraviolet v0.0.0-20261229074204-f495e02b24d4
 	github.com/charmbracelet/x/ansi v0.12.4
 	github.com/lrstanley/bubblezone/v2 v2.0.1
 	golang.org/x/image v0.49.0
