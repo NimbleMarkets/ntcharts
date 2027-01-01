@@ -9,6 +9,7 @@ import (
 
 	"charm.land/lipgloss/v2"
 	"github.com/NimbleMarkets/ntcharts/v2/canvas"
+	"github.com/NimbleMarkets/ntcharts/v2/linechart"
 )
 
 func pushCandles(m *Model) {
@@ -265,5 +266,77 @@ func TestDrawCandleBlockStyle(t *testing.T) {
 	}
 	if !strings.ContainsRune(b.View(), '█') {
 		t.Fatalf("block style missing full blocks:\n%s", b.View())
+	}
+}
+
+// highlightedColumns maps each canvas column to the number of its cells
+// with a background color.
+func highlightedColumns(m *Model) map[int]int {
+	cols := map[int]int{}
+	for x := 0; x < m.Canvas.Width(); x++ {
+		for y := 0; y < m.Canvas.Height(); y++ {
+			bg := m.Canvas.Cell(canvas.Point{X: x, Y: y}).Style.GetBackground()
+			if _, none := bg.(lipgloss.NoColor); !none {
+				cols[x]++
+			}
+		}
+	}
+	return cols
+}
+
+// SetColumnBackgroundStyle must color the column its candle is drawn in.
+// The newest time of the view scales to one column past the graph, where
+// there is no cell to color, or the right Y axis.
+func TestSetColumnBackgroundStyleFollowsCandles(t *testing.T) {
+	s := lipgloss.NewStyle()
+	highlight := lipgloss.NewStyle().Background(lipgloss.Color("4"))
+	base := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
+	for _, rightAxis := range []bool{false, true} {
+		m := newCandleModel(t)
+		if rightAxis {
+			m.SetY2Axis(linechart.Axis{Min: 0, Max: 10})
+		}
+		m.DrawCandle("open", "high", "low", "close", s, s)
+		var candles []int // the column of each candle, oldest first
+		for x := m.Origin().X + 1; x < m.GraphRight(); x++ {
+			for y := 0; y < m.Origin().Y; y++ {
+				if m.Canvas.Cell(canvas.Point{X: x, Y: y}).Rune != 0 {
+					candles = append(candles, x)
+					break
+				}
+			}
+		}
+		if len(candles) != 3 || candles[2] != m.GraphRight()-1 {
+			t.Fatalf("right axis %v: candles in columns %v, want 3 with the newest in column %d", rightAxis, candles, m.GraphRight()-1)
+		}
+		for day, col := range candles {
+			m.DrawCandle("open", "high", "low", "close", s, s)
+			m.SetColumnBackgroundStyle(base.AddDate(0, 0, day), highlight)
+			if got := highlightedColumns(&m); len(got) != 1 || got[col] != m.Origin().Y {
+				t.Errorf("right axis %v, day %d: highlighted cells by column %v, want %d in column %d",
+					rightAxis, day, got, m.Origin().Y, col)
+			}
+		}
+	}
+}
+
+// A chart too narrow for a graph column has nothing to highlight, and the
+// axes must stay as they are.
+func TestSetColumnBackgroundStyleWithoutGraphColumns(t *testing.T) {
+	s := lipgloss.NewStyle()
+	highlight := lipgloss.NewStyle().Background(lipgloss.Color("4"))
+	base := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
+	m := newCandleModel(t)
+	m.SetY2Axis(linechart.Axis{Min: 0, Max: 10})
+	m.Resize(7, 12)
+	if m.GraphWidth() != 0 {
+		t.Fatalf("graph width %d, want 0", m.GraphWidth())
+	}
+	for day := 0; day < 3; day++ {
+		m.DrawCandle("open", "high", "low", "close", s, s)
+		m.SetColumnBackgroundStyle(base.AddDate(0, 0, day), highlight)
+		if got := highlightedColumns(&m); len(got) != 0 {
+			t.Errorf("day %d: highlighted cells by column %v, want none", day, got)
+		}
 	}
 }

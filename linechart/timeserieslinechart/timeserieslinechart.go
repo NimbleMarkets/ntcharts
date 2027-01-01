@@ -763,17 +763,17 @@ func (m *Model) DrawBrailleDataSets(names []string) {
 
 // Set column background style to given lipgloss.Style background
 // corresponding to timestamp at given time.Time.
+// It is the column DrawCandle draws a candle with that time in.
 func (m *Model) SetColumnBackgroundStyle(ts time.Time, s lipgloss.Style) {
 	f := canvas.Float64Point{X: float64(ts.UnixMilli()) / 1e3, Y: 0}
-	if f.X < m.ViewMinX() || f.X > m.ViewMaxX() {
+	if f.X < m.ViewMinX() || f.X > m.ViewMaxX() || m.GraphWidth() <= 0 {
 		return
 	}
 	// use default dataset to scale the given time to the canvas (any dataset do)
 	sf := m.dSets[DefaultDataSetName].tBuf.ScaleDatum(f)
-	drawX := int(sf.X) + m.Origin().X
-	if m.YStep() > 0 {
-		drawX += 1
-	}
+	// The newest time of the view scales to one column past the graph.
+	// CandleColumn keeps it on the last column, under its candle.
+	drawX := m.CandleColumn(sf.X, 1)
 	for i := range m.Origin().Y {
 		cs := m.Canvas.Cell(canvas.Point{X: drawX, Y: i}).Style.Copy() // copy cell foreground
 		cs = cs.Background(s.GetBackground())                          // set cell background to given style background
