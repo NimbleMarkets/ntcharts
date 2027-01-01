@@ -75,6 +75,10 @@ There are various graphing functions for drawing runes onto the Canvas.
 `ntcharts-graph-rows` [(source)](./graph/rows/main.go)<br>
 <img src="graph/rows/demo.gif" alt="rows graph gif"/>
 
+### Text along a path
+
+The [compass example](../canvas/graph/examples/text/main.go) repeats a dot around a circle, spaces four labels evenly around it and draws the needle along a line. Run `go run ./canvas/graph/examples/text` from the repository root.
+
 ## Bar Chart
 
 Barcharts displays values as either horizontal rows or vertical columns.

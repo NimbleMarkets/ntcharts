@@ -244,6 +244,7 @@ tasks:
       - go build -o bin/ntcharts-graph-columns ./examples/graph/columns
       - go build -o bin/ntcharts-graph-lines ./examples/graph/lines
       - go build -o bin/ntcharts-graph-rows ./examples/graph/rows
+      - go build -o bin/ntcharts-graph-text ./canvas/graph/examples/text
     sources:
       - canvas/**/*.go
       - examples/graph/**/*.go
@@ -254,6 +255,7 @@ tasks:
       - bin/ntcharts-graph-columns
       - bin/ntcharts-graph-lines
       - bin/ntcharts-graph-rows
+      - bin/ntcharts-graph-text
 
   build-ex-heatmap:
     desc: 'Build heatmap examples'
@@ -394,7 +396,7 @@ tasks:
       - rm -f bin/ntcharts-barchart-horizontal bin/ntcharts-barchart-vertical
       - rm -f bin/ntcharts-canvas-logo
       - rm -f bin/ntcharts-heatmap-aoc2024 bin/ntcharts-heatmap-functor bin/ntcharts-heatmap-labels bin/ntcharts-heatmap-perlin bin/ntcharts-heatmap-simple bin/ntcharts-heatpicture-perlin
-      - rm -f bin/ntcharts-graph-braille bin/ntcharts-graph-candlesticks bin/ntcharts-graph-circles bin/ntcharts-graph-columns bin/ntcharts-graph-lines bin/ntcharts-graph-rows
+      - rm -f bin/ntcharts-graph-braille bin/ntcharts-graph-candlesticks bin/ntcharts-graph-circles bin/ntcharts-graph-columns bin/ntcharts-graph-lines bin/ntcharts-graph-rows bin/ntcharts-graph-text
       - rm -f bin/ntcharts-linechart-circles bin/ntcharts-linechart-lines bin/ntcharts-linechart-scatter bin/ntcharts-linechart-streaming bin/ntcharts-linechart-timeseries bin/ntcharts-linechart-logscale bin/ntcharts-linechart-dualaxis bin/ntcharts-linechart-wavelines
       - rm -f bin/ntcharts-chartpicture bin/ntcharts-picture bin/ntcharts-picture-grid bin/ntcharts-picture-simple
       - rm -f bin/ntcharts-quickstart
