@@ -1,6 +1,6 @@
 # CHANGELOG
 
-## v2.13.0 (unreleased)
+## v2.13.0 (2027-01-01)
 
  * fix(shaders): Show the Julia shader in browsers. It named a variable `smooth`, which WGSL reserves, so Chrome refused to compile it.
  * build: Require Go 1.27 in every module. Update to Bubble Tea v2.4.2, Lip Gloss v2.1.2 and, for the shaders example, wgpu v0.35.15.

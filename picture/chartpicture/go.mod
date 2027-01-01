@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	charm.land/bubbletea/v2 v2.4.2
-	github.com/NimbleMarkets/ntcharts/v2 v2.12.0
+	github.com/NimbleMarkets/ntcharts/v2 v2.13.0
 	github.com/go-analyze/charts v0.6.4
 )
 

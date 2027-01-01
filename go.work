@@ -11,11 +11,11 @@ use (
 	./spec/echarts
 )
 
-replace github.com/NimbleMarkets/ntcharts/v2 v2.12.0 => .
-
-replace github.com/NimbleMarkets/ntcharts/picture/chartpicture/v2 v2.12.0 => ./picture/chartpicture
-
-replace github.com/NimbleMarkets/ntcharts/spec/echarts/v2 v2.12.0 => ./spec/echarts
-
 // TinyGo cannot compile upstream Ultraviolet with Go 1.27 (tinygo-org/tinygo#5684).
 replace github.com/charmbracelet/ultraviolet => github.com/neomantra/ultraviolet v0.0.0-20261231014519-868b075fce4e
+
+replace github.com/NimbleMarkets/ntcharts/v2 v2.13.0 => .
+
+replace github.com/NimbleMarkets/ntcharts/picture/chartpicture/v2 v2.13.0 => ./picture/chartpicture
+
+replace github.com/NimbleMarkets/ntcharts/spec/echarts/v2 v2.13.0 => ./spec/echarts
