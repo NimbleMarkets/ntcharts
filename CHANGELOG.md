@@ -7,6 +7,7 @@
  * build(wasm): Build the TinyGo demo with Go 1.27. The workspace replaces Ultraviolet with a fork that TinyGo can compile; a TinyGo program that imports ntcharts needs the same `replace` in its `go.mod`.
  * fix(barchart): Narrow the gaps when automatically sized bars would not fit with them. A chart too short or narrow for its bars and their gaps drew no bars, labels or values at all; it now draws every bar while there is a cell for each. `BarGap` returns the gap as drawn, and the one asked for returns when the chart is resized.
  * fix(timeserieslinechart): Draw the data sets named after an empty one. `DrawDataSets` and `DrawBrailleDataSets` stopped at the first set without points, so the sets after it were missing from the chart.
+ * fix(timeserieslinechart): Highlight the newest time with `SetColumnBackgroundStyle`. It colored the column one past the graph, so the newest candle got no highlight, or the right Y axis line got it.
 
 ## v2.12.0 (2026-12-20)
 
